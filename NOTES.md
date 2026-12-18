@@ -3182,3 +3182,89 @@ here).
   tested on the phone by Aisling.
 - 0.9.0 has a different app ID, so 0.9.1 installs beside it, not over it.
   The release notes and README say how to copy files across.
+
+## Catching up with Linux 0.9.3: comparison and plan (agreed, 2026-12-18)
+
+Android 0.9.1 (build 24) against Linux 0.9.3 (build 55). Linux has had
+builds 48 to 55 since the split; Android hasn't had A5 yet.
+
+**Where they stand**
+
+| Feature | Linux 0.9.3 | Android 0.9.1 |
+|---|---|---|
+| Globe, place dots, tuning by crosshair | Yes | Yes (touch, haptic tick) |
+| Imagery to level 6 (~600 m) | Bundled | Optional download (`globe-1`) |
+| Night side, city lights, real-time terminator | No | Yes (`core/sun.c`) |
+| Sharper imagery, levels 7-12 (EOxCloudless 2016, ~10 m, online, cached) | Yes, off by default | **No** |
+| Map lines: coasts, borders, lakes, rivers (`earth-lines.pack`, 16.5 MB) | Yes | **No** |
+| Place names: countries and 162,000 towns (`earth-names.txt`, 5.9 MB) | Yes | **No** |
+| Formats: MP3, AAC/HE-AAC, Vorbis, Opus, FLAC, HLS; now playing | Yes | Yes |
+| Browse by country/town/genre, favourites, recent, search | Yes | Yes |
+| Stations Here: every station at a place, filtered by name, genre, format | Yes | The Here tab, **no filter** |
+| Hold: browsing the globe doesn't change the station | Yes | **No** |
+| Back to the playing station | Yes | **No** |
+| Random Place | Yes | **No** |
+| Website for the station playing | Yes | Yes (Now Playing) |
+| Auto-play when the crosshair rests, as a setting | Yes | Always on, **no setting** |
+| `import/` folder (M3U/M3U8/PLS), Unplaced | Yes | **No**: only `stations.txt` is read |
+| Place This Station (give an unplaced one a town) | Yes | **No** |
+| Add Station by Address | Yes | **No** |
+| Open with Ensō Radio (M3U/PLS files and links) | n/a | **No** (A5) |
+| Download Station List (Radio Browser, `core/rb_build.c`) | Yes | **No** (A5) |
+| Station properties | Properties window | Mostly in Now Playing |
+| Background playback, lock screen, Bluetooth, audio focus | n/a | Yes |
+| Looks, interface size, sticking windows, open maximised | Yes | Not needed (Material 3) |
+
+**`core/` drift:** Linux has `placenames.c`, `webtile.c` and `stick.c`
+(desktop only, not wanted), and newer `search.c` (`stations_filter`) and
+`track_info.c` (`notes_format`), about 80 lines apart. Android has
+`sun.c`, which Linux doesn't. The tests come with them
+(`test_placenames.c`, `test_webtile.c`).
+
+**Plan: four milestones, P1 to P4.** Each ends with headless checks, a
+NOTES section and a commit; **[me]** marks a phone checkpoint. What users
+can't do at all comes first, then the globe.
+
+- **P1. Your stations** (this is A5). Bring in `core/` from Linux
+  (`search.c`, `track_info.c`, `placenames.c`, `webtile.c` and their
+  tests) so later steps share one core. Load `import/` as on Linux, with
+  Unplaced in Browse. Add Station by Address (search bar menu). Place
+  This Station (town picked by search). Open with Ensō Radio: intent
+  filters for `.m3u`, `.m3u8` and `.pls` files and `http(s)` links to
+  them. Download Station List: the Linux options on one page, run on its
+  own thread with a partial wake lock as the globe download is, writing
+  `stations-new.txt` and a summary, then Replace My Station List with a
+  backup. **[me]** adding, placing, opening a playlist from another app,
+  a full download on the phone.
+- **P2. Browsing without losing the station.** Hold (pin on the mini
+  player and in Now Playing; while held, tuning a place lists its
+  stations instead of playing), Back to Playing Station, Random Place, a
+  filter in the Here tab (`stations_filter`), an Auto-play setting, and a
+  station details sheet (long-press a row): Favourite, Website, Copy
+  address, Place This Station. **[me]** how Hold and Random feel.
+- **P3. Map lines and place names.** Port `maplines.c` and `maplabels.c`
+  to OpenGL ES 3 (lines as screen-width triangles; names drawn natively
+  with the existing text libraries, measured on the phone). Settings: Map
+  lines, Place names. The country rules from CLAUDE.md are already in the
+  data (`tools/make_map.py` from Linux). **[me]** the look, and how
+  smoothly it spins on the phone.
+- **P4. Sharper imagery.** `core/webtile.c` and a libcurl downloader as
+  `tilenet.c`, cache in the app's cache folder (1 GB, oldest first;
+  Android may clear it), the same pacing towards EOX, the credit on the
+  globe and in About, off until turned on in Settings. Levels 7-12 work
+  with or without Full detail. **[me]** the close-up look and speed on
+  mobile data.
+
+Then a release (0.9.2) once P1-P4 are tested, and A7 (F-Droid) as before.
+
+**Decided by Aisling (2026-12-18):** the plan as written, and both
+proposals below: the map files go in the APK, and the sharper imagery
+works as on Linux, off by default.
+- P3 adds `earth-lines.pack` (16.5 MB) and `earth-names.txt` (5.9 MB):
+  Natural Earth (public domain) and GeoNames (CC BY 4.0, credited in
+  About). Proposed: in the APK, about 22 MB more (117 to about 139 MB).
+- P4 uses an outside server (tiles.maps.eox.at), which sees the phone's
+  IP address and the areas viewed; imagery CC BY 4.0 (2016 only).
+  Proposed: as on Linux, off by default, said plainly in Settings and the
+  README.
+- No new libraries are expected for P1-P4.
