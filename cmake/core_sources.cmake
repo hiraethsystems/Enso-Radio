@@ -21,6 +21,7 @@ set(CORE_SOURCES
     ${ENSO_CORE_ROOT}/core/library.c
     ${ENSO_CORE_ROOT}/core/load_report.c
     ${ENSO_CORE_ROOT}/core/media_demux.c
+    ${ENSO_CORE_ROOT}/core/placenames.c
     ${ENSO_CORE_ROOT}/core/playlist.c
     ${ENSO_CORE_ROOT}/core/ring_buffer.c
     ${ENSO_CORE_ROOT}/core/search.c
@@ -33,4 +34,5 @@ set(CORE_SOURCES
     ${ENSO_CORE_ROOT}/core/text.c
     ${ENSO_CORE_ROOT}/core/track_info.c
     ${ENSO_CORE_ROOT}/core/userlist.c
+    ${ENSO_CORE_ROOT}/core/webtile.c
 )
