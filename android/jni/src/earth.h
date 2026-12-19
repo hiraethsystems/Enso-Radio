@@ -23,7 +23,10 @@ typedef struct {
 /* Opens the imagery packs (file paths or APK asset names; either may be
  * missing, and the globe is then plain) and starts the loader threads.
  * Needs a current GL context. */
-int earth_init(const char *day_pack, const char *night_pack);
+/* lines_pack: earth-lines.pack for the map lines, or NULL. */
+int earth_init(const char *day_pack, const char *night_pack, const char *lines_pack);
+/* Map lines (coasts, borders, lakes, rivers) on or off. */
+void earth_show_lines(int on);
 /* After Android has thrown the GL context away (SDL's
  * SDL_EVENT_RENDER_DEVICE_RESET): rebuilds every GL object in the new
  * context. Tiles reload as they are drawn. */

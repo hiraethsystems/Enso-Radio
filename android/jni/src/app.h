@@ -22,7 +22,9 @@ enum {
     CMD_HOLD,              /* arg: 1 hold the playing station, 0 let go */
     CMD_AUTO_PLAY,         /* arg: 1 the place under the crosshair plays, 0 only when picked */
     CMD_RANDOM,            /* a random place: plays one of its stations, unless one is held */
-    CMD_SHOW_PLAYING       /* turns the globe to the playing station's place */
+    CMD_SHOW_PLAYING,      /* turns the globe to the playing station's place */
+    CMD_MAP_LINES,         /* arg: 1 map lines on, 0 off */
+    CMD_MAP_NAMES          /* arg: 1 place names on, 0 off */
 };
 
 /* What to do with the station given to app_request_reload. */

@@ -76,6 +76,10 @@ object Prefs {
     /** Daylight everywhere on the globe, instead of the real night side. */
     var allDay by mutableStateOf(false)
         private set
+    var mapLines by mutableStateOf(true)
+        private set
+    var mapNames by mutableStateOf(true)
+        private set
     /** The place under the ring plays once it has rested there. */
     var autoPlay by mutableStateOf(true)
         private set
@@ -88,6 +92,8 @@ object Prefs {
         bufferKb = sp.getInt("buffer_kb", 64)
         allDay = sp.getBoolean("all_day", false)
         autoPlay = sp.getBoolean("auto_play", true)
+        mapLines = sp.getBoolean("map_lines", true)
+        mapNames = sp.getBoolean("map_names", true)
     }
 
     fun changeColours(v: String) { colours = v; sp.edit().putString("colours", v).apply() }
@@ -97,6 +103,16 @@ object Prefs {
         bufferKb = v
         sp.edit().putInt("buffer_kb", v).apply()
         Native.command(Native.CMD_PREBUFFER, v)
+    }
+    fun changeMapLines(v: Boolean) {
+        mapLines = v
+        sp.edit().putBoolean("map_lines", v).apply()
+        Native.command(Native.CMD_MAP_LINES, if (v) 1 else 0)
+    }
+    fun changeMapNames(v: Boolean) {
+        mapNames = v
+        sp.edit().putBoolean("map_names", v).apply()
+        Native.command(Native.CMD_MAP_NAMES, if (v) 1 else 0)
     }
     fun changeAutoPlay(v: Boolean) {
         autoPlay = v

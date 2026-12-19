@@ -21,4 +21,10 @@ void bridge_library_ready(int stations);
 void bridge_playback(int state, int station, const char *name, const char *detail,
                      const char *place);
 
+/* A place name drawn by Android's text engine (MainActivity.renderLabel):
+ * light text with a dark outline, sized for the screen. Returns w*h
+ * premultiplied RGBA pixels (malloc'd; free them), or NULL. country: the
+ * bolder, warmer style for countries. */
+unsigned char *bridge_render_label(const char *text, int country, int *w, int *h);
+
 #endif

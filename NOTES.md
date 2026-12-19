@@ -3438,3 +3438,52 @@ station flew back; Random with Hold off played a station in Ecuador;
 the landscape header slid away and back; portrait buttons sit under the
 search bar. Not checked: Auto-play off (a small change in the dwell
 check; for the phone), and how all this feels to use **[me]**.
+
+## P3: map lines and place names (build 28, 2026-12-19)
+
+**Data.** `tools/make_map.py` comes over from Linux unchanged except that
+it writes to `build-earth/` (next to the imagery, not in git). The files
+are the ones Linux 0.9.3 ships: `earth-lines.pack` (16.5 MB, Natural
+Earth 1:10m, public domain) and `earth-names.txt` (5.9 MB, Natural Earth
+country positions and GeoNames towns, CC BY 4.0). The build stops with
+the command to make them if they're missing. The APK grows by about 21 MB.
+Credits are in About and the README.
+
+**Map lines** (`maplines.c`): Linux's code with the shaders in GLSL ES
+3.00 (instanced quads widened in the vertex shader work the same in ES 3)
+and the file read through SDL, so it comes straight from the APK. Lines
+are 1 dp wide (Linux: 1 px at 100%), dashes 8-16 dp. On a lost GL context
+the buffer is built again from the file. Crimea, Gaza and the Occupied
+West Bank, the UK's nations: as in the data (CLAUDE.md's rules).
+
+**Place names** (`maplabels.c`): Linux's choice of names (by zoom, most
+important first, a name already shown keeps its spot, nothing overlaps)
+with Android drawing the text. Each name is drawn once by Android's text
+engine (`MainActivity.renderLabel`: the phone's fonts, so every script and
+right-to-left text work, following the phone's font size up to 130%) into
+a texture; up to 384 are kept (about 14 MB of GPU memory), the oldest
+reused, and 10 new ones are drawn a frame so a big zoom doesn't stall a
+frame (the rest follow over the next few frames; names wait in order
+rather than let a lesser one take a spot for a frame). This needs no font
+files in the APK and no text libraries linked: the plan said "the
+existing text libraries", but Android's own engine does the job better
+here. Countries 13 dp bold in warm yellow, towns 12.5 dp white, both with
+a dark outline; towns without stations get a small mark. The place under
+the ring isn't named on the globe (the interface names it below the
+ring), and that area is kept clear.
+
+**Settings › Globe:** Map lines, Place names (both on by default; config
+`[globe] lines` and `names`, as on Linux).
+
+Checked on the emulator: screenshots over the British Isles, London at
+120 km and Ukraine look right (names in place, no overlaps, Crimea's
+lines as they should be). The emulator draws in software, and there the
+lines cost about 0.8 s a frame (names nearly nothing), so spinning there
+is slow; a phone's GPU is far faster at this, and Linux draws the same
+way smoothly on modest hardware, but how it spins on the phone is
+**[me]**. If it isn't smooth, the fix is fewer points at the whole-globe
+view (a coarser level of detail in `make_map.py`).
+
+Found while porting: the Linux app has the same tile visibility bug that
+left holes round the poles here (fixed in build 26); its `box_angle` in
+`linux/earth.c` needs the same change.

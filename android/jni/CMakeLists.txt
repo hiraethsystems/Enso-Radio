@@ -28,6 +28,8 @@ add_library(main SHARED
     src/globe_view.c
     src/list_download.c
     src/log.c
+    src/maplabels.c
+    src/maplines.c
     src/main.c
     src/player.c
     src/ui_jni.c

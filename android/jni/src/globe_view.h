@@ -41,6 +41,8 @@ void globeview_show_place(int place, int play);
  * its dot is tapped (not while held) or a station is picked from a list. */
 void globeview_set_auto_play(int on);
 int globeview_auto_play(void);
+/* Map lines and place names on (1) or off (0); -1 leaves one as it is. */
+void globeview_set_map(int lines, int names);
 /* Turns the globe to the place playing (Back to Playing Station). */
 void globeview_show_playing(void);
 /* The library was rebuilt (same pointer, new contents): new dots, and

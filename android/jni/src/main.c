@@ -616,6 +616,11 @@ static void command(int cmd, int arg)
     case CMD_RANDOM:
         random_place();
         break;
+    case CMD_MAP_LINES:
+    case CMD_MAP_NAMES:
+        globeview_set_map(cmd == CMD_MAP_LINES ? arg != 0 : -1, cmd == CMD_MAP_NAMES ? arg != 0 : -1);
+        LOG("command: map %s %s", cmd == CMD_MAP_LINES ? "lines" : "names", arg ? "on" : "off");
+        break;
     case CMD_SHOW_PLAYING:
         LOG("command: back to the playing station");
         globeview_show_playing();

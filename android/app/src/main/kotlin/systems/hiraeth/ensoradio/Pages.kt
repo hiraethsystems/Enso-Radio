@@ -340,6 +340,16 @@ fun SettingsPage() {
                 Prefs.autoPlay,
             ) { Prefs.changeAutoPlay(it) }
             SwitchRow(
+                "Map lines",
+                "Coasts, borders, lakes and rivers",
+                Prefs.mapLines,
+            ) { Prefs.changeMapLines(it) }
+            SwitchRow(
+                "Place names",
+                "Countries and towns, more as you zoom in",
+                Prefs.mapNames,
+            ) { Prefs.changeMapNames(it) }
+            SwitchRow(
                 "Daylight everywhere",
                 "The whole Earth in daylight, instead of the night side and its city lights as they are now",
                 Prefs.allDay,
@@ -507,8 +517,8 @@ fun AboutPage() {
             )
             val credits = listOf(
                 "Ensō Radio is free software under the GNU GPL v3. Source: github.com/hiraethsystems/Enso-Radio",
-                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (CC BY 4.0). " +
-                    "Country borders for Download station list from Natural Earth (public domain).",
+                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (geonames.org, " +
+                    "CC BY 4.0). Map lines, country names and borders from Natural Earth (public domain).",
                 "Globe imagery from NASA: Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory) and " +
                     "Black Marble 2016 (Joshua Stevens, NASA Earth Observatory; Suomi NPP VIIRS data, Miguel Román, " +
                     "NASA GSFC). Use here implies no endorsement by NASA.",

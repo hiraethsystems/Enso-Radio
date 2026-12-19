@@ -21,6 +21,8 @@ object Native {
     const val CMD_AUTO_PLAY = 17
     const val CMD_RANDOM = 18
     const val CMD_SHOW_PLAYING = 19
+    const val CMD_MAP_LINES = 20
+    const val CMD_MAP_NAMES = 21
 
     const val COUNTRIES = 0
     const val GENRES = 1

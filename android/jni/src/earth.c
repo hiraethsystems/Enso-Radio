@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include "log.h"
+#include "maplines.h"
 #include "sun.h"
 
 #define STBI_ONLY_JPEG
@@ -796,12 +797,21 @@ static int gl_create(void)
     return 0;
 }
 
-int earth_init(const char *day_path, const char *night_path)
+static int show_lines = 1;
+
+void earth_show_lines(int on)
+{
+    show_lines = on != 0;
+}
+
+int earth_init(const char *day_path, const char *night_path, const char *lines_path)
 {
     int i, l;
     const char *paths[LAYERS];
     if (gl_create() != 0)
         return -1;
+    if (lines_path)
+        maplines_init(lines_path);
     paths[LAYER_DAY] = day_path;
     paths[LAYER_NIGHT] = night_path;
     for (l = 0; l < LAYERS; l++) {
@@ -883,6 +893,7 @@ void earth_gl_reset(void)
     memset(grid_vbo, 0, sizeof(grid_vbo));
     memset(grid_ibo, 0, sizeof(grid_ibo));
     atmo_vao = dot_vao = dot_vbo = 0;
+    maplines_gl_reset();
     if (gl_create() != 0)
         LOG("globe: could not rebuild after the GL context was lost");
     else
@@ -921,6 +932,7 @@ void earth_set_all_day(int on)
 void earth_shutdown(void)
 {
     int i, l;
+    maplines_shutdown();
     if (qlock) {
         SDL_LockMutex(qlock);
         quitting = 1;
@@ -1024,6 +1036,12 @@ static double box_angle_from(double plat, double plon, double lat0, double lat1,
 static double box_angle(double lat0, double lat1, double lon0, double lon1)
 {
     return box_angle_from(cur_cam.lat, cur_cam.lon, lat0, lat1, lon0, lon1);
+}
+
+/* Whether any of a lat/lon box can be on screen (for the map lines). */
+static int box_visible(double north, double south, double west, double east)
+{
+    return box_angle(north, south, west, east) <= vis_angle + fmin(0.02, vis_angle * 0.2 + 0.0002);
 }
 
 static void select_tiles(int level, int x, int y)
@@ -1269,6 +1287,12 @@ void earth_render(const earth_camera *cam, int w, int h, float dot_scale, int ca
     glCullFace(GL_BACK);
     draw_tiles(vp);
     glDisable(GL_CULL_FACE);
+
+    if (show_lines) {
+        maplines_view v = { vp, { cur_frame.pos.x, cur_frame.pos.y, cur_frame.pos.z }, w, h,
+                            cam->alt / cur_frame.focal, dot_scale, box_visible };
+        maplines_draw(&v);
+    }
 
     draw_dots(w, h, dot_scale, candidate, playing, progress);
     glBindVertexArray(0);

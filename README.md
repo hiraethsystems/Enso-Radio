@@ -24,7 +24,8 @@ are developed and released separately.
 
 - A globe from NASA's satellite imagery, with a moving day and night side and
   city lights at night, or daylight everywhere if you'd rather (Settings).
-  Drag to spin it, pinch or double-tap to zoom.
+  Drag to spin it, pinch or double-tap to zoom. Coasts, borders, lakes and
+  rivers, and the names of countries and towns, more as you zoom in.
 - Hold a place under the ring and it plays (or turn that off and tap to
   play). Search for stations and places, browse by country or genre, keep
   favourites, and go back to recent stations. Big places get a filter.
@@ -105,8 +106,8 @@ too, as they go by stream address.
 
 ## Not yet
 
-- Map lines, place names and sharper close-up imagery, which the Linux
-  version has. They're next.
+- Sharper close-up imagery from an online source, which the Linux version
+  has. It's next.
 - F-Droid. Releases are here on GitHub for now.
 
 Progress and design decisions are in `NOTES.md`.
@@ -157,6 +158,13 @@ python3 -I tools/test_rb_to_stations.py
   NASA imagery is not under copyright in the US; its use here implies no
   endorsement by NASA. `tools/make_earth.py` downloads the source images
   and builds the app's tile packs.
+- Map lines (coasts, borders, lakes, rivers) and where country names go:
+  Natural Earth 1:10m and 1:50m vectors, v5.1.2 (public domain). Town
+  names on the globe: GeoNames `cities1000` (geonames.org, CC BY 4.0).
+  `tools/make_map.py` builds `earth-lines.pack` and `earth-names.txt`
+  from them, following where places actually are: Crimea and the rest of
+  Ukraine's territory as Ukraine, Gaza and the Occupied West Bank named,
+  and the UK's nations and the Crown Dependencies by their own names.
 - Station lists made with `tools/rb_to_stations.py`, and lists the app
   downloads, come from Radio Browser (radio-browser.info), whose API
   documentation says it may be used in free and non-free software and its

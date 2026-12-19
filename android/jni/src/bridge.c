@@ -135,3 +135,58 @@ void bridge_playback(int state, int station, const char *name, const char *detai
     (*env)->DeleteLocalRef(env, b);
     (*env)->DeleteLocalRef(env, c);
 }
+
+unsigned char *bridge_render_label(const char *text, int country, int *w, int *h)
+{
+    JNIEnv *env = (JNIEnv *)SDL_GetAndroidJNIEnv();
+    jobject act;
+    jclass cls;
+    jmethodID mid;
+    jstring js;
+    jintArray arr = NULL;
+    unsigned char *out = NULL;
+    *w = *h = 0;
+    if (!env || !(act = (jobject)SDL_GetAndroidActivity()))
+        return NULL;
+    cls = (*env)->GetObjectClass(env, act);
+    mid = (*env)->GetMethodID(env, cls, "renderLabel", "(Ljava/lang/String;Z)[I");
+    if (!mid) {
+        (*env)->ExceptionClear(env);
+        LOG("bridge: no method renderLabel");
+    } else {
+        js = bridge_jstring(env, text);
+        arr = (jintArray)(*env)->CallObjectMethod(env, act, mid, js, (jboolean)(country != 0));
+        (*env)->DeleteLocalRef(env, js);
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+            LOG("bridge: renderLabel threw");
+            arr = NULL;
+        }
+    }
+    if (arr) {
+        jsize n = (*env)->GetArrayLength(env, arr);
+        jint *v = n >= 2 ? (*env)->GetIntArrayElements(env, arr, NULL) : NULL;
+        if (v) {
+            int pw = v[0], ph = v[1], i;
+            if (pw > 0 && ph > 0 && pw <= 4096 && ph <= 1024 && (jsize)(2 + pw * ph) <= n &&
+                (out = malloc((size_t)pw * ph * 4)) != NULL) {
+                /* ARGB (not premultiplied) to premultiplied RGBA bytes, for
+                 * the globe's blending (GL_ONE, GL_ONE_MINUS_SRC_ALPHA). */
+                for (i = 0; i < pw * ph; i++) {
+                    Uint32 c = (Uint32)v[2 + i], a = c >> 24;
+                    out[i * 4] = (unsigned char)(((c >> 16) & 0xFF) * a / 255);
+                    out[i * 4 + 1] = (unsigned char)(((c >> 8) & 0xFF) * a / 255);
+                    out[i * 4 + 2] = (unsigned char)((c & 0xFF) * a / 255);
+                    out[i * 4 + 3] = (unsigned char)a;
+                }
+                *w = pw;
+                *h = ph;
+            }
+            (*env)->ReleaseIntArrayElements(env, arr, v, JNI_ABORT);
+        }
+        (*env)->DeleteLocalRef(env, arr);
+    }
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, act);
+    return out;
+}

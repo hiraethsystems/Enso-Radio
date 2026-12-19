@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "earth.h"
+#include "maplabels.h"
 /* core/globe.h's dwell timer: a place plays once it has stayed under the
  * crosshair for a moment. */
 #include "globe.h"
@@ -45,6 +46,7 @@ static v3 spin_axis;      /* coasting: the camera turns about this unit axis */
 static double spin_rate;  /* ... at this many radians per second */
 static globe_dwell dwell;
 static int auto_play = 1; /* the place under the crosshair plays */
+static int show_lines = 1, show_names = 1;
 static int candidate = -1, started;
 static int px_w, px_h;
 static float dens = 1.0f;
@@ -157,20 +159,27 @@ void globeview_init(const library *lib, const config *cfg, const globeview_hooks
                              (int)GLOBE_ALT_MAX);
     alt_target = cam.alt;
     auto_play = config_get_int(cfg, "globe", "auto_tune", 1, 0, 1);
+    show_lines = config_get_int(cfg, "globe", "lines", 1, 0, 1);
+    show_names = config_get_int(cfg, "globe", "names", 1, 0, 1);
     globe_dwell_init(&dwell);
-    if (earth_init(day_pack, night_pack) != 0)
+    if (earth_init(day_pack, night_pack, "earth-lines.pack") != 0)
         LOG("globe: could not start the renderer");
+    earth_show_lines(show_lines);
     earth_set_places(lib);
+    maplabels_init("earth-names.txt");
+    maplabels_set_library(lib);
 }
 
 void globeview_shutdown(void)
 {
+    maplabels_shutdown();
     earth_shutdown();
 }
 
 void globeview_library_changed(void)
 {
     earth_set_places(L);
+    maplabels_set_library(L);
     /* The place under the crosshair now counts as tuned, so reloading the
      * list doesn't start it playing (a flight to a place after this
      * forces that place instead). */
@@ -190,6 +199,18 @@ void globeview_save(config *cfg)
     config_set_int(cfg, "globe", "lon_x100", (int)lround(cam.lon * 100));
     config_set_int(cfg, "globe", "alt_km", (int)lround(alt_target));
     config_set_int(cfg, "globe", "auto_tune", auto_play);
+    config_set_int(cfg, "globe", "lines", show_lines);
+    config_set_int(cfg, "globe", "names", show_names);
+}
+
+void globeview_set_map(int lines, int names)
+{
+    if (lines >= 0) {
+        show_lines = lines != 0;
+        earth_show_lines(show_lines);
+    }
+    if (names >= 0)
+        show_names = names != 0;
 }
 
 void globeview_set_auto_play(int on)
@@ -213,6 +234,7 @@ static int dwell_plays(void)
 void globeview_gl_reset(void)
 {
     earth_gl_reset();
+    maplabels_gl_reset();
 }
 
 void globeview_goto(double lat, double lon, double alt)
@@ -694,4 +716,6 @@ void globeview_frame(int w, int h, float density, double unix_s)
     earth_update();
     earth_set_time(unix_s > 0 ? unix_s : (double)time(NULL));
     earth_render(&cam, w, h, dens, candidate, playing_place(), progress >= 1 ? 0 : progress);
+    if (show_names)
+        maplabels_draw(&cam, w, h, dens, candidate >= 0 ? candidate : playing_place());
 }

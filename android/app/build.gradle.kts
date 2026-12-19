@@ -22,6 +22,15 @@ require(Regex("^[1-9][0-9]*$").matches(ensoBuild)) { "android/BUILD must be a wh
 // which aren't in the APK). The APK isn't worth having without it, so stop with the
 // commands to make it.
 val earthDir = File(rootDir, "../build-earth")
+// The map lines and place names (tools/make_map.py, 22 MB) go with them.
+for (file in listOf("earth-lines.pack", "earth-names.txt")) {
+    if (!File(earthDir, file).isFile) {
+        throw GradleException(
+            "build-earth/$file is missing. Make the map lines and names first, from the repository root:\n" +
+            "  python3 -I tools/make_map.py --cache third_party --out build-earth"
+        )
+    }
+}
 for (pack in listOf("earth-day.pack", "earth-night.pack")) {
     if (!File(earthDir, pack).isFile) {
         throw GradleException(
