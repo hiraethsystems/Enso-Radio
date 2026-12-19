@@ -311,6 +311,17 @@ private fun PortraitLayout(sheet: Sheet) {
 
         if (sheet.anchor != Anchor.Full) {
             GlobeLabel(Modifier.fillMaxSize())
+            // Just above the sheet, wherever it is.
+            GlobeImageryNote(
+                Modifier
+                    .layout { m, c ->
+                        val p = m.measure(c.copy(minHeight = 0))
+                        val y = (top + sheet.offset - p.height - 6.dp.toPx()).roundToInt().coerceAtLeast(0)
+                        layout(c.maxWidth, c.maxHeight) { p.place(0, y) }
+                    }
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 12.dp)
+            )
             GlobeButtons(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -441,6 +452,15 @@ private fun LandscapeLayout(sheet: Sheet) {
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 GlobeLabel(Modifier.fillMaxSize())
+                GlobeImageryNote(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
                 GlobeButtons(
                     Modifier
                         .align(Alignment.TopEnd)
@@ -521,6 +541,25 @@ private fun GlobeButtons(modifier: Modifier) {
             ) { Icon(Icons.Locate, "Back to the playing station") }
         }
     }
+}
+
+/** The sharper imagery's credit, which EOX asks for whenever it is shown,
+ *  and a line when it could be turned on or can't be downloaded. */
+@Composable
+private fun GlobeImageryNote(modifier: Modifier) {
+    val bits = UiState.imagery
+    val lines = buildList {
+        if (Prefs.sharper && bits and 2 != 0 && bits and 4 != 0)
+            add("Sharper images can't be downloaded at the moment")
+        if (!Prefs.sharper && !Prefs.sharperSeen && bits and 2 != 0)
+            add("Sharper images can be downloaded: see ⋮ › Settings")
+        if (bits and 1 != 0)
+            add("Close-up imagery: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH " +
+                "(Contains modified Copernicus Sentinel data 2016 & 2017)")
+    }
+    if (lines.isEmpty()) return
+    val style = TextStyle(color = Color.White, shadow = labelShadow, fontSize = 11.sp, lineHeight = 14.sp)
+    Column(modifier) { lines.forEach { Text(it, style = style) } }
 }
 
 /** The place under the crosshair, just below it. */

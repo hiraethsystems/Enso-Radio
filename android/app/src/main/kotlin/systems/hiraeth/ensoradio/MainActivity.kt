@@ -127,6 +127,13 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         super.onDestroy()
     }
 
+    /** From native code (SDL's thread): the sharper imagery's state, when
+     *  it changes (UiState.imagery). */
+    @Suppress("unused")
+    fun setGlobeImagery(bits: Int) {
+        runOnUiThread { UiState.imagery = bits }
+    }
+
     /** From native code (any thread): the place under the crosshair. */
     @Suppress("unused")
     fun setGlobeLabel(place: Int, name: String, detail: String) {
@@ -148,6 +155,8 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
             Native.command(Native.CMD_AUTO_PLAY, if (Prefs.autoPlay) 1 else 0)
             Native.command(Native.CMD_MAP_LINES, if (Prefs.mapLines) 1 else 0)
             Native.command(Native.CMD_MAP_NAMES, if (Prefs.mapNames) 1 else 0)
+            Native.command(Native.CMD_IMAGERY_MB, Prefs.imageryMb)
+            Native.command(Native.CMD_ONLINE_IMAGERY, if (Prefs.sharper) 1 else 0)
         }
         runOnUiThread {
             Lib.clear()

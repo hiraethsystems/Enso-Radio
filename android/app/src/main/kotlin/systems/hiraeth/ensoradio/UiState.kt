@@ -22,6 +22,9 @@ object UiState {
     var labelPlace by mutableIntStateOf(-1)
     var labelName by mutableStateOf("")
     var labelDetail by mutableStateOf("")
+    /** The sharper imagery's state from the globe: 1 shown (credit EOX),
+     *  2 it would be used if it were on, 4 on but failing. */
+    var imagery by mutableIntStateOf(0)
 
     var playState by mutableIntStateOf(Playback.STOPPED)
     var playStation by mutableIntStateOf(-1)
@@ -83,6 +86,15 @@ object Prefs {
     /** The place under the ring plays once it has rested there. */
     var autoPlay by mutableStateOf(true)
         private set
+    /** Sharper close-up imagery from EOX: off until turned on in Settings. */
+    var sharper by mutableStateOf(false)
+        private set
+    /** Settings has been opened, so the globe stops pointing to it. */
+    var sharperSeen by mutableStateOf(false)
+        private set
+    /** The most MB of sharper imagery to keep. */
+    var imageryMb by mutableIntStateOf(1024)
+        private set
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("interface", Context.MODE_PRIVATE)
@@ -94,6 +106,9 @@ object Prefs {
         autoPlay = sp.getBoolean("auto_play", true)
         mapLines = sp.getBoolean("map_lines", true)
         mapNames = sp.getBoolean("map_names", true)
+        sharper = sp.getBoolean("sharper", false)
+        sharperSeen = sp.getBoolean("sharper_seen", false)
+        imageryMb = sp.getInt("imagery_mb", 1024)
     }
 
     fun changeColours(v: String) { colours = v; sp.edit().putString("colours", v).apply() }
@@ -113,6 +128,19 @@ object Prefs {
         mapNames = v
         sp.edit().putBoolean("map_names", v).apply()
         Native.command(Native.CMD_MAP_NAMES, if (v) 1 else 0)
+    }
+    fun changeSharper(v: Boolean) {
+        sharper = v
+        sp.edit().putBoolean("sharper", v).apply()
+        Native.command(Native.CMD_ONLINE_IMAGERY, if (v) 1 else 0)
+    }
+    fun markSharperSeen() {
+        if (!sharperSeen) { sharperSeen = true; sp.edit().putBoolean("sharper_seen", true).apply() }
+    }
+    fun changeImageryMb(v: Int) {
+        imageryMb = v
+        sp.edit().putInt("imagery_mb", v).apply()
+        Native.command(Native.CMD_IMAGERY_MB, v)
     }
     fun changeAutoPlay(v: Boolean) {
         autoPlay = v

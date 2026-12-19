@@ -46,6 +46,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -310,6 +311,7 @@ private fun Choice(label: String, detail: String? = null, selected: Boolean, onC
 
 @Composable
 fun SettingsPage() {
+    LaunchedEffect(Unit) { Prefs.markSharperSeen() }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         PageTop("Settings")
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -371,6 +373,7 @@ fun SettingsPage() {
                 Switch(checked = Prefs.haptics, onCheckedChange = null)
             }
             GlobeDetailSetting()
+            SharperImagesSetting()
             SectionTitle("Your files")
             Text(
                 "Your station list (stations.txt), favourites and recent stations are in " +
@@ -408,6 +411,54 @@ private fun SwitchRow(title: String, detail: String?, on: Boolean, change: (Bool
 }
 
 /** Settings > Globe: download, stop, carry on or remove full detail. */
+/** Sharper close-up imagery downloaded from EOX: off until turned on here.
+ *  As on Linux, it says plainly what the server sees. */
+@Composable
+private fun SharperImagesSetting() {
+    var kept by remember { mutableStateOf(-1L) }
+    LaunchedEffect(Unit) {
+        Native.command(Native.CMD_IMAGERY_MB, Prefs.imageryMb) // adds up what is kept
+        while (true) {
+            kept = Native.imageryKept()
+            delay(1000)
+        }
+    }
+    SwitchRow(
+        "Sharper close-up images",
+        "About 10 m a pixel when you zoom in close, downloaded as you look around from EOX " +
+            "(maps.eox.at). Its server sees your phone's IP address and which areas you look at. " +
+            "Images are kept on the phone, so places you've seen stay sharp offline while this is on.",
+        Prefs.sharper,
+    ) { Prefs.changeSharper(it) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text("Keep at most", style = MaterialTheme.typography.bodyLarge)
+        Row(
+            Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(250 to "250 MB", 500 to "500 MB", 1024 to "1 GB", 2048 to "2 GB", 5120 to "5 GB").forEach { (mb, label) ->
+                FilterChip(
+                    selected = Prefs.imageryMb == mb,
+                    onClick = { Prefs.changeImageryMb(mb) },
+                    label = { Text(label) },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (kept < 0) "Kept now: …" else "Kept now: %.1f MB".format(kept / 1048576.0),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = { Native.command(Native.CMD_IMAGERY_CLEAR, 0) },
+                enabled = kept > 0,
+            ) { Text("Delete images") }
+        }
+    }
+}
+
 @Composable
 private fun GlobeDetailSetting() {
     val st = GlobeDetail.state
@@ -522,6 +573,9 @@ fun AboutPage() {
                 "Globe imagery from NASA: Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory) and " +
                     "Black Marble 2016 (Joshua Stevens, NASA Earth Observatory; Suomi NPP VIIRS data, Miguel Román, " +
                     "NASA GSFC). Use here implies no endorsement by NASA.",
+                "Sharper close-up imagery, when turned on: EOxCloudless 2016 (cloudless.eox.at) by EOX IT " +
+                    "Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016 & 2017), " +
+                    "from EOX::Maps (maps.eox.at).",
                 "Built with SDL3, libcurl, Mbed TLS, mpg123, faad2, libogg, libvorbis, Opus, libFLAC, " +
                     "stb_image, Jetpack Compose and Material Icons.",
             )

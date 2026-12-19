@@ -43,6 +43,7 @@
 #include "earth.h"
 #include "fs.h"
 #include "globe_view.h"
+#include "tilenet.h"
 #include "library.h"
 #include "list_download.h"
 #include "load_report.h"
@@ -621,6 +622,18 @@ static void command(int cmd, int arg)
         globeview_set_map(cmd == CMD_MAP_LINES ? arg != 0 : -1, cmd == CMD_MAP_NAMES ? arg != 0 : -1);
         LOG("command: map %s %s", cmd == CMD_MAP_LINES ? "lines" : "names", arg ? "on" : "off");
         break;
+    case CMD_ONLINE_IMAGERY:
+        globeview_set_online(arg != 0);
+        LOG("command: sharper imagery %s", arg ? "on" : "off");
+        break;
+    case CMD_IMAGERY_MB:
+        globeview_set_keep_mb(arg);
+        LOG("command: keep at most %d MB of imagery", arg);
+        break;
+    case CMD_IMAGERY_CLEAR:
+        tilenet_clear();
+        LOG("command: delete the kept imagery");
+        break;
     case CMD_SHOW_PLAYING:
         LOG("command: back to the playing station");
         globeview_show_playing();
@@ -945,6 +958,7 @@ int main(int argc, char *argv[])
     hooks.label = bridge_globe_label;
     hooks.tick = bridge_haptic_tick;
     hooks.held = station_held;
+    hooks.imagery = bridge_globe_imagery;
     globeview_init(&lib, &cfg, &hooks, "earth-day.pack", "earth-night.pack");
     load_globe_detail();
     SDL_AddEventWatch(lifecycle, NULL);

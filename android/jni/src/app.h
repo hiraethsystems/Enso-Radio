@@ -24,7 +24,10 @@ enum {
     CMD_RANDOM,            /* a random place: plays one of its stations, unless one is held */
     CMD_SHOW_PLAYING,      /* turns the globe to the playing station's place */
     CMD_MAP_LINES,         /* arg: 1 map lines on, 0 off */
-    CMD_MAP_NAMES          /* arg: 1 place names on, 0 off */
+    CMD_MAP_NAMES,         /* arg: 1 place names on, 0 off */
+    CMD_ONLINE_IMAGERY,    /* arg: 1 download sharper imagery close up, 0 don't */
+    CMD_IMAGERY_MB,        /* arg: the most MB of it to keep */
+    CMD_IMAGERY_CLEAR      /* deletes the kept imagery */
 };
 
 /* What to do with the station given to app_request_reload. */

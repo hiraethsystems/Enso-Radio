@@ -64,6 +64,13 @@ closest zoom level (254 MB) from this repository's releases. It's only
 downloaded when you ask, checked before it's used, and can be removed again
 in the same place.
 
+Closer still, Settings > Globe > Sharper close-up images (off until you turn
+it on) downloads satellite images of about 10 m a pixel for the area you're
+looking at, from EOX's public map server (maps.eox.at). That server sees
+your phone's IP address and which areas you look at. The images are kept in
+the app's cache, up to 1 GB by default (Settings changes it, and Delete
+images empties it), so places you've seen stay sharp offline while it's on.
+
 ## Your files
 
 Your station list (`stations.txt`), favourites and recent stations are in
@@ -106,8 +113,6 @@ too, as they go by stream address.
 
 ## Not yet
 
-- Sharper close-up imagery from an online source, which the Linux version
-  has. It's next.
 - F-Droid. Releases are here on GitHub for now.
 
 Progress and design decisions are in `NOTES.md`.
@@ -158,6 +163,11 @@ python3 -I tools/test_rb_to_stations.py
   NASA imagery is not under copyright in the US; its use here implies no
   endorsement by NASA. `tools/make_earth.py` downloads the source images
   and builds the app's tile packs.
+- Sharper close-up imagery, only when turned on: EOxCloudless 2016
+  (https://cloudless.eox.at) by EOX IT Services GmbH (contains modified
+  Copernicus Sentinel data 2016 & 2017), CC BY 4.0, from EOX::Maps
+  (maps.eox.at). Not bundled: downloaded from EOX's server for the area in
+  view, and credited on the globe whenever it's shown.
 - Map lines (coasts, borders, lakes, rivers) and where country names go:
   Natural Earth 1:10m and 1:50m vectors, v5.1.2 (public domain). Town
   names on the globe: GeoNames `cities1000` (geonames.org, CC BY 4.0).

@@ -30,6 +30,7 @@ add_library(main SHARED
     src/log.c
     src/maplabels.c
     src/maplines.c
+    src/tilenet.c
     src/main.c
     src/player.c
     src/ui_jni.c

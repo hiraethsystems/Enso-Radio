@@ -8,6 +8,7 @@
 
 #include "earth.h"
 #include "maplabels.h"
+#include "tilenet.h"
 /* core/globe.h's dwell timer: a place plays once it has stayed under the
  * crosshair for a moment. */
 #include "globe.h"
@@ -47,6 +48,7 @@ static double spin_rate;  /* ... at this many radians per second */
 static globe_dwell dwell;
 static int auto_play = 1; /* the place under the crosshair plays */
 static int show_lines = 1, show_names = 1;
+static int online, keep_mb = 1024, imagery_bits = -1;
 static int candidate = -1, started;
 static int px_w, px_h;
 static float dens = 1.0f;
@@ -162,8 +164,19 @@ void globeview_init(const library *lib, const config *cfg, const globeview_hooks
     show_lines = config_get_int(cfg, "globe", "lines", 1, 0, 1);
     show_names = config_get_int(cfg, "globe", "names", 1, 0, 1);
     globe_dwell_init(&dwell);
-    if (earth_init(day_pack, night_pack, "earth-lines.pack") != 0)
-        LOG("globe: could not start the renderer");
+    {
+        /* Kept close-up imagery: the app's cache folder, which Android may
+         * empty when storage runs low (that's fine: it downloads again). */
+        const char *c = SDL_GetAndroidCachePath();
+        char cache[1100];
+        snprintf(cache, sizeof(cache), "%s/imagery/", c ? c : ".");
+        if (earth_init(day_pack, night_pack, "earth-lines.pack", c ? cache : NULL) != 0)
+            LOG("globe: could not start the renderer");
+    }
+    online = config_get_int(cfg, "globe", "online_imagery", 0, 0, 1);
+    keep_mb = config_get_int(cfg, "globe", "imagery_mb", 1024, 100, 100000);
+    tilenet_set_limit_mb(keep_mb);
+    earth_set_online(online);
     earth_show_lines(show_lines);
     earth_set_places(lib);
     maplabels_init("earth-names.txt");
@@ -201,6 +214,21 @@ void globeview_save(config *cfg)
     config_set_int(cfg, "globe", "auto_tune", auto_play);
     config_set_int(cfg, "globe", "lines", show_lines);
     config_set_int(cfg, "globe", "names", show_names);
+    config_set_int(cfg, "globe", "online_imagery", online);
+    config_set_int(cfg, "globe", "imagery_mb", keep_mb);
+}
+
+void globeview_set_online(int on)
+{
+    online = on != 0;
+    earth_set_online(online);
+}
+
+void globeview_set_keep_mb(int mb)
+{
+    keep_mb = mb < 100 ? 100 : mb;
+    tilenet_set_limit_mb(keep_mb);
+    tilenet_kept_bytes(); /* starts the downloader's thread, which adds up what is kept */
 }
 
 void globeview_set_map(int lines, int names)
@@ -718,4 +746,12 @@ void globeview_frame(int w, int h, float density, double unix_s)
     earth_render(&cam, w, h, dens, candidate, playing_place(), progress >= 1 ? 0 : progress);
     if (show_names)
         maplabels_draw(&cam, w, h, dens, candidate >= 0 ? candidate : playing_place());
+    {
+        int bits = earth_shows_online() | earth_wants_online() << 1 |
+                   (online && tilenet_failing()) << 2;
+        if (bits != imagery_bits && H.imagery) {
+            imagery_bits = bits;
+            H.imagery(bits);
+        }
+    }
 }

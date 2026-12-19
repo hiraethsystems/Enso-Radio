@@ -109,6 +109,11 @@ void bridge_globe_label(int place, const char *name, const char *detail)
     (*env)->DeleteLocalRef(env, b);
 }
 
+void bridge_globe_imagery(int bits)
+{
+    call_activity("setGlobeImagery", "(I)V", (jint)bits);
+}
+
 void bridge_haptic_tick(void)
 {
     call_activity("hapticTick", "()V");

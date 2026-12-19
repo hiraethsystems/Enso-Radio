@@ -10,6 +10,8 @@ jstring bridge_jstring(JNIEnv *env, const char *utf8);
 
 /* The place under the crosshair (index or -1), its name and a detail. */
 void bridge_globe_label(int place, const char *name, const char *detail);
+/* The sharper imagery's state for the interface (globe_view.h, imagery). */
+void bridge_globe_imagery(int bits);
 /* A light haptic tick. */
 void bridge_haptic_tick(void);
 /* The library has loaded (station count). */

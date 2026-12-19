@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "tilenet.h"
 #include "bridge.h"
 #include "list_download.h"
 #include "player.h"
@@ -486,6 +487,14 @@ JNIEXPORT void JNICALL JNI_FN(setGlobeLeft)(JNIEnv *env, jclass cls, jint px)
     (void)env;
     (void)cls;
     app_set_globe_left(px);
+}
+
+/* Bytes of close-up imagery kept now; -1 until it has been added up. */
+JNIEXPORT jlong JNICALL JNI_FN(imageryKept)(JNIEnv *env, jclass cls)
+{
+    (void)env;
+    (void)cls;
+    return (jlong)tilenet_kept_known(); /* the interface thread: start nothing */
 }
 
 /* For Now Playing: codec, rate (Hz), channels, kbps, stream's name,

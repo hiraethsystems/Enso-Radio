@@ -3487,3 +3487,61 @@ view (a coarser level of detail in `make_map.py`).
 Found while porting: the Linux app has the same tile visibility bug that
 left holes round the poles here (fixed in build 26); its `box_angle` in
 `linux/earth.c` needs the same change.
+
+## P4: sharper close-up imagery (build 29, 2026-12-19)
+
+As on Linux (Linux 0.9.3 notes, "Sharper imagery and Settings"), with the
+same source, server, pacing and licence: **EOxCloudless 2016** from EOX's
+public tile server (tiles.maps.eox.at, layer `s2cloudless`), about 10 m a
+pixel, CC BY 4.0. Don't switch to a newer year without checking the licence
+again (2018 and later are non-commercial only). Nothing bundled, so the APK
+doesn't grow.
+
+- **Off until turned on** in Settings › Globe › Sharper close-up images,
+  which says plainly that EOX's server sees the phone's IP address and which
+  areas are looked at. Until Settings has been opened once, the globe shows a
+  one-line hint when it would be used ("see ⋮ › Settings").
+- **Credit:** EOX's own wording, on the globe whenever their imagery is drawn
+  (just above the sheet in portrait, at the bottom of the globe in
+  landscape), and in About and the README.
+- **Downloader:** `tilenet.c` is Linux's, unchanged but for its comment.
+  libcurl with the APK's certificate bundle, one thread, 4 tiles at a time,
+  120 in a burst then 6 a second, coarse tiles first and from the middle of
+  the view out, backing off 5 s doubling to 5 min after a failure.
+- **Kept tiles:** in the app's cache folder (`cache/imagery/`, internal
+  storage, not reachable over USB), 1 GB by default (250 MB to 5 GB in
+  Settings), the longest unseen deleted first; Delete images empties it.
+  Android may also empty it when storage runs low, which only means
+  downloading again.
+- **Levels:** everything past the packs' deepest level, up to level 12:
+  7-12 with Full detail installed, 6-12 without it.
+- **Renderer** (`earth.c`): the day layer goes past the packs' levels when it
+  is on. Tile keys were re-laid to fit level 12 (x up to 8191). Downloaded
+  tiles are drawn in the same pass as the rest, with the pack's tile in a
+  third texture: where the server has no picture (open sea, Antarctica) the
+  tile is transparent and the pack shows, the colours are matched to the
+  pack's as on Linux (brightness and some of the hue averaged over about
+  10 km, the pack's sea in wide views), and a tile fades in over the pack's
+  imagery in 0.35 s (over sharper imagery already shown it simply replaces
+  it). Tiles from level 7 are placed from their own corner in the vertex
+  shader, as on Linux, since single precision over the whole Earth is metres
+  out. The night side and city lights are unchanged.
+
+Checked on the emulator: London at 20 km and Land's End at 45 km draw sharp
+(Regent's Park, the Thames bridges, Cornish fields), with the credit above
+the sheet; open sea shows the pack's; tiles are kept (54 files, 3-4 MB for a
+city view) and used again after a restart; turned off, the globe shows the
+pack's imagery and the hint; Settings shows the kept size, and Delete images
+emptied it (100 files). No compiler warnings; core tests 4871 checks, 0
+failures.
+
+**Known:**
+- A faint brightness step can show along some tile edges (seen at 5.625° W
+  near Penzance): the colour matching averages each side within its own tile,
+  and where the averages differ (a coast in one block and not the next) the
+  two sides get slightly different gains. Linux has the same. A fix would
+  sample the averages across tile edges; worth doing for both.
+- Patches of haze and cloud, and muddy coastal water, are in the source.
+- Not tried on the emulator: without Full detail (downloads then start at
+  level 6), landscape placement of the credit, and a lost GL context with
+  downloaded tiles shown.

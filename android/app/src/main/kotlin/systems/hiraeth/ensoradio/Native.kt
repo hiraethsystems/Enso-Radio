@@ -23,6 +23,9 @@ object Native {
     const val CMD_SHOW_PLAYING = 19
     const val CMD_MAP_LINES = 20
     const val CMD_MAP_NAMES = 21
+    const val CMD_ONLINE_IMAGERY = 22
+    const val CMD_IMAGERY_MB = 23
+    const val CMD_IMAGERY_CLEAR = 24
 
     const val COUNTRIES = 0
     const val GENRES = 1
@@ -52,6 +55,8 @@ object Native {
     @JvmStatic external fun setGlobeLeft(px: Int)
     /** codec, rate, channels, kbps, stream's name, website, title, buffer %, error */
     @JvmStatic external fun status(): Array<String>
+    /** Bytes of sharper imagery kept on the phone; -1 if not known yet. */
+    @JvmStatic external fun imageryKept(): Long
 
     // The user's station files. Each rebuilds the list afterwards.
     /** Into import/added-by-url.m3u (Unplaced); play: once it's in the list. */
