@@ -478,11 +478,12 @@ static GLuint tile_prog, atmo_prog, dot_prog;
 static GLuint grid_vao[2], grid_vbo[2], grid_ibo[2];
 static int grid_n_index[2];
 static GLuint atmo_vao, dot_vao, dot_vbo;
-static GLint tu_vp, tu_cam, tu_bounds, tu_uvd, tu_uvn, tu_day, tu_night, tu_use, tu_sun;
-static GLint au_inv_right, au_inv_up, au_inv_fwd, au_cam, au_focal, au_size, au_sun;
+static GLint tu_vp, tu_cam, tu_bounds, tu_uvd, tu_uvn, tu_day, tu_night, tu_use, tu_sun, tu_allday;
+static GLint au_inv_right, au_inv_up, au_inv_fwd, au_cam, au_focal, au_size, au_sun, au_allday;
 static GLint du_size;
 static vec3 sun_dir = { 0.0, 0.0, 1.0 }; /* towards the Sun, Earth-fixed */
 static double sun_lat, sun_lon;          /* the subsolar point */
+static int all_day;                      /* daylight everywhere: no night side */
 
 #define GLSL_HEAD "#version 300 es\nprecision highp float;\n"
 
@@ -520,16 +521,17 @@ static const char *TILE_FS =
     "uniform sampler2D night;\n"
     "uniform ivec2 use;\n"      /* day, night: 1 sample, 0 flat colour, -1 not needed */
     "uniform vec3 sun;\n"
+    "uniform float allday;\n"  /* 1: daylight everywhere */
     "out vec4 frag;\n"
     "void main() {\n"
     "    vec3 n = normalize(v_n);\n"
     "    float s = dot(n, sun);\n"
     /* Daylight fades out over civil twilight, about 6 degrees each side. */
-    "    float lit = smoothstep(-0.105, 0.105, s);\n"
+    "    float lit = max(smoothstep(-0.105, 0.105, s), allday);\n"
     "    vec3 d = use.x > 0 ? texture(day, v_uvd).rgb : vec3(0.05, 0.12, 0.32);\n"
     "    vec3 nt = use.y > 0 ? texture(night, v_uvn).rgb : vec3(0.01, 0.015, 0.035);\n"
     /* A gentle fall-off towards the terminator on the day side. */
-    "    d *= 0.55 + 0.45 * smoothstep(-0.05, 0.45, s);\n"
+    "    d *= mix(0.55 + 0.45 * smoothstep(-0.05, 0.45, s), 1.0, allday);\n"
     "    vec3 c = mix(nt, d, lit);\n"
     /* A little blue haze towards the edge of the disc, as through air,
      * dimmed on the night side. */
@@ -561,6 +563,7 @@ static const char *ATMO_FS =
     "uniform float focal;\n"
     "uniform vec2 size;\n"
     "uniform vec3 sun;\n"
+    "uniform float allday;\n"
     "out vec4 frag;\n"
     "void main() {\n"
     "    vec2 s = v_px - size * 0.5;\n"
@@ -571,7 +574,7 @@ static const char *ATMO_FS =
     "    float R = 6371.0;\n"
     "    float h = max(b - R, 0.0);\n"
     "    float glow = exp(-h / 90.0) * 0.9 + exp(-h / 400.0) * 0.25;\n"
-    "    float lit = 0.2 + 0.8 * smoothstep(-0.35, 0.2, dot(c / max(b, 1.0), sun));\n"
+    "    float lit = mix(0.2 + 0.8 * smoothstep(-0.35, 0.2, dot(c / max(b, 1.0), sun)), 1.0, allday);\n"
     "    frag = vec4(vec3(0.30, 0.55, 1.0) * glow * lit, 1.0);\n"
     "}\n";
 
@@ -621,8 +624,9 @@ static const char *DOT_FS =
     "        frag = vec4(c * band, band);\n"
     "        return;\n"
     "    }\n"
-    /* A filled dot with a darker rim. */
-    "    vec3 c = mix(v_col.rgb, v_col.rgb * 0.35, smoothstep(0.66 - aa, 0.66 + aa, d));\n"
+    /* A filled dot with a dark rim, so it stands out against city lights
+     * as well as dark sea. */
+    "    vec3 c = mix(v_col.rgb, v_col.rgb * 0.16, smoothstep(0.62 - aa, 0.62 + aa, d));\n"
     "    frag = vec4(c * outer * v_col.a, outer * v_col.a);\n"
     "}\n";
 
@@ -761,6 +765,7 @@ static int gl_create(void)
     tu_night = glGetUniformLocation(tile_prog, "night");
     tu_use = glGetUniformLocation(tile_prog, "use");
     tu_sun = glGetUniformLocation(tile_prog, "sun");
+    tu_allday = glGetUniformLocation(tile_prog, "allday");
     au_inv_right = glGetUniformLocation(atmo_prog, "right");
     au_inv_up = glGetUniformLocation(atmo_prog, "up");
     au_inv_fwd = glGetUniformLocation(atmo_prog, "fwd");
@@ -768,6 +773,7 @@ static int gl_create(void)
     au_focal = glGetUniformLocation(atmo_prog, "focal");
     au_size = glGetUniformLocation(atmo_prog, "size");
     au_sun = glGetUniformLocation(atmo_prog, "sun");
+    au_allday = glGetUniformLocation(atmo_prog, "allday");
     du_size = glGetUniformLocation(dot_prog, "size");
     make_grid(0, 32); /* big tiles (levels 0-2) need more curve */
     make_grid(1, 16);
@@ -907,6 +913,11 @@ void earth_set_time(double unix_s)
     sun_lon = lon;
 }
 
+void earth_set_all_day(int on)
+{
+    all_day = on != 0;
+}
+
 void earth_shutdown(void)
 {
     int i, l;
@@ -954,24 +965,60 @@ static double clamp(double v, double lo, double hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-/* Great-circle angle (radians) from the camera's nadir to the nearest
- * point of a lat/lon box. */
+/* Great-circle angle (radians) between a point and a lat/lon. */
+static double angle_to(double plat, double plon, double lat, double lon)
+{
+    return acos(clamp(sin(plat * DEG) * sin(lat * DEG) +
+                          cos(plat * DEG) * cos(lat * DEG) * cos((lon - plon) * DEG),
+                      -1.0, 1.0));
+}
+
+/* The nearest point to P on the meridian lon, between lat1 and lat0: its
+ * ends, or where the great circle through P meets the meridian at right
+ * angles, at latitude atan2(sin plat, cos plat cos dl), when that is between
+ * them. Far round the globe that point is past the pole, which is why simply
+ * clamping P's own latitude was wrong: it judged tiles round the poles as
+ * out of view, leaving wedge-shaped holes at the top of the globe. */
+static double meridian_angle(double plat, double plon, double lat0, double lat1, double lon)
+{
+    double dl = (lon - plon) * DEG, best, a;
+    double f = atan2(sin(plat * DEG), cos(plat * DEG) * cos(dl)) / DEG;
+    best = angle_to(plat, plon, lat0, lon);
+    a = angle_to(plat, plon, lat1, lon);
+    if (a < best)
+        best = a;
+    if (f > lat1 && f < lat0) {
+        a = angle_to(plat, plon, f, lon);
+        if (a < best)
+            best = a;
+    }
+    return best;
+}
+
+/* Great-circle angle (radians) from P (the camera's nadir, or the sun) to
+ * the nearest point of a lat/lon box: 0 inside it, otherwise the nearest
+ * point of its edges. */
 static double box_angle_from(double plat, double plon, double lat0, double lat1, double lon0,
                              double lon1)
 {
-    double lat = clamp(plat, lat1, lat0), lon = plon, dl;
-    /* The nearest longitude within the box, the short way round. */
-    if (!(lon >= lon0 && lon <= lon1)) {
-        double d0 = fmod(fabs(lon - lon0) + 360.0, 360.0), d1 = fmod(fabs(lon - lon1) + 360.0, 360.0);
-        if (d0 > 180)
-            d0 = 360 - d0;
-        if (d1 > 180)
-            d1 = 360 - d1;
-        lon = d0 < d1 ? lon0 : lon1;
+    int inside = 0;
+    double best, a;
+    double d = fmod(fmod(plon - lon0, 360.0) + 360.0, 360.0);
+    if (d <= lon1 - lon0) {
+        if (plat >= lat1 && plat <= lat0)
+            return 0;
+        inside = 1; /* within the box's longitudes: straight up or down */
     }
-    dl = (lon - plon) * DEG;
-    return acos(clamp(sin(plat * DEG) * sin(lat * DEG) + cos(plat * DEG) * cos(lat * DEG) * cos(dl),
-                      -1.0, 1.0));
+    best = meridian_angle(plat, plon, lat0, lat1, lon0);
+    a = meridian_angle(plat, plon, lat0, lat1, lon1);
+    if (a < best)
+        best = a;
+    if (inside) {
+        a = angle_to(plat, plon, clamp(plat, lat1, lat0), plon);
+        if (a < best)
+            best = a;
+    }
+    return best;
 }
 
 static double box_angle(double lat0, double lat1, double lon0, double lon1)
@@ -1046,6 +1093,7 @@ static void draw_tiles(const float vp[16])
     glUniformMatrix4fv(tu_vp, 1, GL_FALSE, vp);
     glUniform3f(tu_cam, (float)cur_frame.pos.x, (float)cur_frame.pos.y, (float)cur_frame.pos.z);
     glUniform3f(tu_sun, (float)sun_dir.x, (float)sun_dir.y, (float)sun_dir.z);
+    glUniform1f(tu_allday, all_day ? 1.0f : 0.0f);
     glUniform1i(tu_day, 0);
     glUniform1i(tu_night, 1);
     for (i = 0; i < n_draw; i++) {
@@ -1058,7 +1106,9 @@ static void draw_tiles(const float vp[16])
         /* Only the layers this tile can show: a tile wholly in daylight
          * needs no night imagery, and the other way round (with room for
          * the twilight band). */
-        {
+        if (all_day) {
+            use_night = 0; /* no city lights to load */
+        } else {
             double near = box_angle_from(sun_lat, sun_lon, lat0, lat0 - dlat, lon0, lon0 + dlon);
             double span = sqrt(dlat * dlat + dlon * dlon) * DEG;
             if (near + span < (90.0 - 8.0) * DEG)
@@ -1210,6 +1260,7 @@ void earth_render(const earth_camera *cam, int w, int h, float dot_scale, int ca
     glUniform1f(au_focal, (float)cur_frame.focal);
     glUniform2f(au_size, (float)w, (float)h);
     glUniform3f(au_sun, (float)sun_dir.x, (float)sun_dir.y, (float)sun_dir.z);
+    glUniform1f(au_allday, all_day ? 1.0f : 0.0f);
     glBindVertexArray(atmo_vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 

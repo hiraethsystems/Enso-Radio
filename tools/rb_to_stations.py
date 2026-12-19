@@ -1031,7 +1031,8 @@ def convert(stations, args, cities):
             # know ("UNKNOWN").
             codec = "HLS" if codec in ("", "UNKNOWN") else codec + "/HLS"
         elif codec not in allowed:
-            skip("codec %s not selected" % (codec or "unknown"))
+            # Radio Browser writes "UNKNOWN" or nothing: one line for both.
+            skip("codec %s not selected" % (codec if codec not in ("", "UNKNOWN") else "unknown"))
             continue
         try:
             bitrate = int(st.get("bitrate") or 0)

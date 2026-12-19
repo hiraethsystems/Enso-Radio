@@ -572,6 +572,11 @@ static void command(int cmd, int arg)
             LOG("command: prebuffer %d KB", arg);
         }
         break;
+    case CMD_ALL_DAY:
+        earth_set_all_day(arg != 0);
+        config_set_int(&cfg, "globe", "all_day", arg != 0);
+        LOG("command: %s", arg ? "daylight everywhere" : "day and night");
+        break;
     case CMD_GLOBE_DETAIL:
         LOG("command: globe detail");
         load_globe_detail();
@@ -875,6 +880,7 @@ int main(int argc, char *argv[])
     prebuffer_bytes = (size_t)config_get_int(&cfg, "player", "prebuffer_kb",
                                              CONFIG_PREBUFFER_KB_DEFAULT, CONFIG_PREBUFFER_KB_MIN,
                                              CONFIG_PREBUFFER_KB_MAX) * 1024;
+    earth_set_all_day(config_get_int(&cfg, "globe", "all_day", 0, 0, 1));
     first_run_copy();
     load_library();
     load_list(&favs, "favourites.txt");

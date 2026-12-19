@@ -3364,3 +3364,39 @@ lock. Now:
   P1 too). To fix in P2.
 - The globe stands still for the rebuild after a change (0.8 s with the
   whole directory on the emulator).
+
+### After the P1 checkpoint (build 26, 2026-12-19)
+
+Aisling tried build 25 on the phone: the download, Replace and the rest
+worked. Three things to change, all done in build 26:
+
+- **A hole at the top of the globe.** Seen from about 50°N, wedges round
+  the North Pole were missing and the atmosphere showed through. The test
+  that picks which tiles are in view measured the distance to a lat/lon
+  box from the nearest point at the camera's own latitude. For a box on
+  the far side of a pole, the nearest point is round the pole, much
+  closer, so those tiles were judged out of view and not drawn. Now the
+  test checks each edge properly (`box_angle_from` in `earth.c`). Checked
+  against brute force over 20,000 random boxes and points: it never says
+  a box is further than it is. Screenshots over both the Atlantic and the
+  Arctic show the polar caps whole. The same test chooses which tiles
+  need night imagery, so that is right near the poles now too.
+- **Settings › Globe › Daylight everywhere** (off by default): the whole
+  Earth lit, no night side or city lights. Night tiles aren't loaded
+  while it's on. Kept by both the interface (SharedPreferences) and the
+  native side (config `[globe] all_day`), so the first frame is already
+  right.
+- **Station dots lost over city lights.** The dots' dark rim is wider and
+  darker (16% of the dot's colour instead of 35%, from 62% of the radius
+  instead of 66%), so the amber dots keep an edge over bright cities.
+  Whether that is enough is for the phone [me].
+
+Also:
+- The download summary wraps instead of scrolling sideways (on the phone
+  the long lines looked cut off).
+- "codec UNKNOWN not selected" and "codec unknown not selected" were two
+  lines for the same thing (Radio Browser writes "UNKNOWN" or nothing);
+  now one, in both `core/rb_build.c` and `tools/rb_to_stations.py`. Both
+  tools still give the same output (checked on a small made-up snapshot;
+  the full `tests/compare_listtool.sh` needs a saved snapshot, not on
+  this PC). The Linux app's copy needs the same change.

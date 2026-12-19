@@ -2847,8 +2847,9 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
                 if ((o->codecs & (1u << k)) && !strcmp(codec_s, CODEC_RB[k]))
                     ok = 1;
             if (!ok) {
+                /* Radio Browser writes "UNKNOWN" or nothing: one line for both. */
                 snprintf(buf, sizeof(buf), "codec %s not selected",
-                         codec_s[0] ? codec_s : "unknown");
+                         codec_s[0] && strcmp(codec_s, "UNKNOWN") ? codec_s : "unknown");
                 rc = add_skip(out, buf);
                 free(s_uuid);
                 continue;

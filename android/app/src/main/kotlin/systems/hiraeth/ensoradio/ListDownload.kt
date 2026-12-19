@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.widget.Toast
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -224,9 +223,9 @@ fun DownloadPage() {
                     ) {
                         Text(
                             d.summary,
-                            Modifier.padding(16.dp).horizontalScroll(rememberScrollState()),
+                            Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            softWrap = false,
+                            softWrap = true,
                         )
                     }
                 }

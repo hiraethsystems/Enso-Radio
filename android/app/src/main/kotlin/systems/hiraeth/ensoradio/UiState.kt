@@ -63,6 +63,9 @@ object Prefs {
     /** KB buffered before a station starts playing. */
     var bufferKb by mutableIntStateOf(64)
         private set
+    /** Daylight everywhere on the globe, instead of the real night side. */
+    var allDay by mutableStateOf(false)
+        private set
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("interface", Context.MODE_PRIVATE)
@@ -70,6 +73,7 @@ object Prefs {
         theme = sp.getString("theme", THEME_SYSTEM) ?: THEME_SYSTEM
         haptics = sp.getBoolean("haptics", true)
         bufferKb = sp.getInt("buffer_kb", 64)
+        allDay = sp.getBoolean("all_day", false)
     }
 
     fun changeColours(v: String) { colours = v; sp.edit().putString("colours", v).apply() }
@@ -79,6 +83,11 @@ object Prefs {
         bufferKb = v
         sp.edit().putInt("buffer_kb", v).apply()
         Native.command(Native.CMD_PREBUFFER, v)
+    }
+    fun changeAllDay(v: Boolean) {
+        allDay = v
+        sp.edit().putBoolean("all_day", v).apply()
+        Native.command(Native.CMD_ALL_DAY, if (v) 1 else 0)
     }
 }
 

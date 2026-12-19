@@ -23,7 +23,8 @@ are developed and released separately.
 ## What it does
 
 - A globe from NASA's satellite imagery, with a moving day and night side and
-  city lights at night. Drag to spin it, pinch or double-tap to zoom.
+  city lights at night, or daylight everywhere if you'd rather (Settings).
+  Drag to spin it, pinch or double-tap to zoom.
 - Hold a place under the ring and it plays. Search for stations and places,
   browse by country or genre, keep favourites, and go back to recent
   stations.

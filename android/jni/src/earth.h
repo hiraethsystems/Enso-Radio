@@ -37,6 +37,8 @@ void earth_set_detail(const char *day_pack, const char *night_pack);
 void earth_trim(void);
 /* Places the Sun for this moment (seconds since 1970, UTC). */
 void earth_set_time(double unix_s);
+/* 1: daylight everywhere (no night side or city lights); 0: the real night side. */
+void earth_set_all_day(int on);
 void earth_shutdown(void);
 /* Takes the places' positions (call again after the library changes). */
 void earth_set_places(const library *lib);

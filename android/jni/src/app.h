@@ -17,7 +17,8 @@ enum {
     CMD_SHOW_PLACE,        /* arg: place index; turns there and plays it */
     CMD_PREBUFFER,         /* arg: KB before playing starts */
     CMD_GLOBE_DETAIL,      /* the full-detail packs were downloaded or removed */
-    CMD_RELOAD             /* the station files changed: build the library again */
+    CMD_RELOAD,            /* the station files changed: build the library again */
+    CMD_ALL_DAY            /* arg: 1 daylight everywhere, 0 day and night */
 };
 
 /* What to do with the station given to app_request_reload. */

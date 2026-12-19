@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -318,6 +319,11 @@ fun SettingsPage() {
                 Choice("Long", "Slower to start; rides out a poor connection", Prefs.bufferKb == 160) { Prefs.changeBufferKb(160) }
             }
             SectionTitle("Globe")
+            SwitchRow(
+                "Daylight everywhere",
+                "The whole Earth in daylight, instead of the night side and its city lights as they are now",
+                Prefs.allDay,
+            ) { Prefs.changeAllDay(it) }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -346,6 +352,28 @@ fun SettingsPage() {
             )
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+/** A setting that's on or off: the whole row toggles it. */
+@Composable
+private fun SwitchRow(title: String, detail: String?, on: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = change)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(
+                detail,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

@@ -16,6 +16,7 @@ object Native {
     const val CMD_PREBUFFER = 12
     const val CMD_GLOBE_DETAIL = 13
     const val CMD_RELOAD = 14
+    const val CMD_ALL_DAY = 15
 
     const val COUNTRIES = 0
     const val GENRES = 1
