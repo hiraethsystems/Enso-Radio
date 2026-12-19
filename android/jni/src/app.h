@@ -16,11 +16,24 @@ enum {
     CMD_PLAY_STATION = 10, /* arg: station index */
     CMD_SHOW_PLACE,        /* arg: place index; turns there and plays it */
     CMD_PREBUFFER,         /* arg: KB before playing starts */
-    CMD_GLOBE_DETAIL       /* the full-detail packs were downloaded or removed */
+    CMD_GLOBE_DETAIL,      /* the full-detail packs were downloaded or removed */
+    CMD_RELOAD             /* the station files changed: build the library again */
 };
 
-/* The library, or NULL until it has loaded. */
-const library *app_library(void);
+/* What to do with the station given to app_request_reload. */
+enum { AFTER_RELOAD_NOTHING, AFTER_RELOAD_SHOW, AFTER_RELOAD_PLAY };
+
+/* The library, read-locked, or NULL (and no lock) until it has loaded.
+ * Every non-NULL return is paired with app_lib_done(). Not on the main
+ * loop's thread, which owns it and reads it freely. */
+const library *app_lib_read(void);
+void app_lib_done(const library *lib);
+/* Around writes to stations.txt and import/ (any thread). */
+void app_files_lock(void);
+void app_files_unlock(void);
+/* Builds the library again on the loop, then shows or plays the station
+ * with this URL (NULL for none). Any thread. */
+void app_request_reload(const char *url, int after);
 /* Queue a command for the main loop (any thread). */
 void app_command(int cmd, int arg);
 /* Where the globe goes: the window less a panel on the left (landscape).

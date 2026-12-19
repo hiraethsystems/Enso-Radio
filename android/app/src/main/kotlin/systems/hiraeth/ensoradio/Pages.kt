@@ -70,15 +70,15 @@ import kotlinx.coroutines.withContext
 
 /** A page's top row: back and a title. */
 @Composable
-private fun PageTop(title: String) {
+internal fun PageTop(title: String) {
     Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { Nav.page = Page.None }, Modifier.padding(start = 4.dp)) { Icon(Icons.Back, "Back") }
+        IconButton(onClick = { Nav.back() }, Modifier.padding(start = 4.dp)) { Icon(Icons.Back, "Back") }
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
@@ -94,7 +94,7 @@ fun SearchPage(sheet: Sheet) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(query) {
+    LaunchedEffect(query, UiState.libVersion) {
         if (query.isBlank()) {
             result = IntArray(0)
             return@LaunchedEffect
@@ -104,7 +104,7 @@ fun SearchPage(sheet: Sheet) {
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { Nav.page = Page.None }) { Icon(Icons.Back, "Back") }
+            IconButton(onClick = { Nav.back() }) { Icon(Icons.Back, "Back") }
             TextField(
                 value = query,
                 onValueChange = { query = it },
@@ -132,7 +132,7 @@ fun SearchPage(sheet: Sheet) {
             items(places.size, key = { "p" + places[it] }) { i ->
                 PlaceRow(places[i], showCountry = true, onClick = {
                     showPlace(places[i])
-                    Nav.page = Page.None
+                    Nav.close()
                 })
             }
             if (stations.isNotEmpty()) item { SectionTitle("Stations") }
@@ -153,7 +153,7 @@ fun NowPlayingPage() {
         }
         return
     }
-    val s = remember(si) { Lib.station(si) }
+    val s = remember(si, UiState.libVersion) { Lib.station(si) }
     var status by remember { mutableStateOf(Native.status()) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(si) {
@@ -184,14 +184,17 @@ fun NowPlayingPage() {
                 IconButton(onClick = { Native.command(Playback.CMD_NEXT, 0) }, Modifier.size(56.dp)) {
                     Icon(Icons.Next, "Next station here")
                 }
-                IconButton(onClick = { Native.command(Playback.CMD_STOP, 0); Nav.page = Page.None }, Modifier.size(56.dp)) {
+                IconButton(onClick = { Native.command(Playback.CMD_STOP, 0); Nav.close() }, Modifier.size(56.dp)) {
                     Icon(Icons.Stop, "Stop")
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FavouriteButton(si)
-                Text("Favourite", style = MaterialTheme.typography.bodyLarge)
+                Text("Favourite", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                if (s.place < 0) {
+                    OutlinedButton(onClick = { Nav.detailUrl = s.url; Nav.push(Page.PlaceStation) }) { Text("Give it a town") }
+                }
             }
 
             SectionTitleFlat("Sleep timer")
@@ -229,7 +232,7 @@ fun NowPlayingPage() {
             if (status[4].isNotEmpty() && status[4] != s.name) Detail("Stream's name", status[4])
             // The stream's own website, or the one in the station list
             // ("web:..." in its notes).
-            val listed = Regex("""(?:^|\s)web:(\S+)""").find(s.notes)?.groupValues?.get(1) ?: ""
+            val listed = s.website
             val site = status[5].takeIf { it.startsWith("http") } ?: listed
             if (site.startsWith("http://") || site.startsWith("https://")) {
                 Row(
@@ -256,7 +259,7 @@ fun NowPlayingPage() {
 }
 
 @Composable
-private fun SectionTitleFlat(text: String) {
+internal fun SectionTitleFlat(text: String) {
     Text(
         text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 24.dp, bottom = 6.dp).semantics { heading() },
@@ -264,7 +267,7 @@ private fun SectionTitleFlat(text: String) {
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
+internal fun Detail(label: String, value: String) {
     Column(Modifier.padding(vertical = 6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -456,7 +459,8 @@ fun AboutPage() {
             )
             val credits = listOf(
                 "Ensō Radio is free software under the GNU GPL v3. Source: github.com/hiraethsystems/Enso-Radio",
-                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (CC BY 4.0).",
+                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (CC BY 4.0). " +
+                    "Country borders for Download station list from Natural Earth (public domain).",
                 "Globe imagery from NASA: Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory) and " +
                     "Black Marble 2016 (Joshua Stevens, NASA Earth Observatory; Suomi NPP VIIRS data, Miguel Román, " +
                     "NASA GSFC). Use here implies no endorsement by NASA.",

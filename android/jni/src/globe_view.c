@@ -166,6 +166,22 @@ void globeview_shutdown(void)
     earth_shutdown();
 }
 
+void globeview_library_changed(void)
+{
+    earth_set_places(L);
+    /* The place under the crosshair now counts as tuned, so reloading the
+     * list doesn't start it playing (a flight to a place after this
+     * forces that place instead). */
+    globe_dwell_init(&dwell);
+    candidate = px_w > 0 && px_h > 0
+                    ? earth_pick(&cam, px_w, px_h, px_w / 2.0, px_h / 2.0, PICK_DP * dens)
+                    : -1;
+    globe_dwell_force(&dwell, candidate);
+    /* Place indices have changed: send the label again even if it reads
+     * the same. */
+    last_label[0] = '\0';
+}
+
 void globeview_save(config *cfg)
 {
     config_set_int(cfg, "globe", "lat_x100", (int)lround(cam.lat * 100));

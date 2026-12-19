@@ -15,6 +15,8 @@ import android.os.SystemClock
 object UiState {
     var ready by mutableStateOf(false)
     var stationCount by mutableIntStateOf(0)
+    /** Goes up each time the list is rebuilt: indices from before are stale. */
+    var libVersion by mutableIntStateOf(0)
 
     /** The place under the crosshair (or playing), and its label. */
     var labelPlace by mutableIntStateOf(-1)

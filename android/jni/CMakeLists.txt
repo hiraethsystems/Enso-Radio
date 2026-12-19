@@ -20,14 +20,18 @@ include("${ENSO_ROOT}/cmake/core_sources.cmake")
 
 add_library(main SHARED
     ${CORE_SOURCES}
+    ${RB_SOURCES}
     src/bridge.c
     src/decode.c
     src/earth.c
+    src/fs.c
     src/globe_view.c
+    src/list_download.c
     src/log.c
     src/main.c
     src/player.c
     src/ui_jni.c
+    src/userfiles.c
 )
 set_target_properties(main PROPERTIES C_EXTENSIONS ON)
 target_compile_definitions(main PRIVATE

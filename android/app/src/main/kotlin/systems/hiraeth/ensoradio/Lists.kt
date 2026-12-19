@@ -1,6 +1,7 @@
 package systems.hiraeth.ensoradio
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,7 +85,7 @@ private fun HereList() {
         Empty("Turn the globe: the place under the ring plays, and its stations are listed here.")
         return
     }
-    val stations = remember(pl) { Native.placeStations(pl) }
+    val stations = remember(pl, UiState.libVersion) { Native.placeStations(pl) }
     val state = remember(pl) { androidx.compose.foundation.lazy.LazyListState() }
     LazyColumn(Modifier.fillMaxSize(), state = state) {
         items(stations.size, key = { stations[it] }) { i -> StationRow(stations[i], showPlace = false) }
@@ -107,10 +108,19 @@ private fun BrowseList(onPlace: () -> Unit) {
                     onClick = { Nav.browseMode = Native.GENRES },
                     label = { Text("Genres") },
                 )
+                FilterChip(
+                    selected = Nav.browseMode == Nav.BROWSE_UNPLACED,
+                    onClick = { Nav.browseMode = Nav.BROWSE_UNPLACED },
+                    label = { Text("Unplaced") },
+                )
             }
             val mode = Nav.browseMode
-            val names = remember(mode) { Native.groupNames(mode) }
-            val counts = remember(mode) { Native.groupCounts(mode) }
+            if (mode == Nav.BROWSE_UNPLACED) {
+                UnplacedList()
+                return@Column
+            }
+            val names = remember(mode, UiState.libVersion) { Native.groupNames(mode) }
+            val counts = remember(mode, UiState.libVersion) { Native.groupCounts(mode) }
             val state = remember(mode) { androidx.compose.foundation.lazy.LazyListState() }
             LazyColumn(Modifier.fillMaxSize(), state = state) {
                 items(names.size) { i ->
@@ -119,15 +129,15 @@ private fun BrowseList(onPlace: () -> Unit) {
                         supportingContent = { Text(stationsText(counts[i])) },
                         trailingContent = { Icon(Icons.Chevron, null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { Nav.browseOpen = i },
+                        modifier = Modifier.clickable { Nav.openGroup(i, names[i]) },
                     )
                 }
             }
         } else {
             val mode = Nav.browseMode
             val gi = Nav.browseOpen
-            val name = remember(mode, gi) { Native.groupNames(mode).getOrElse(gi) { "" } }
-            val items = remember(mode, gi) { Native.groupItems(mode, gi) }
+            val name = remember(mode, gi, UiState.libVersion) { Native.groupNames(mode).getOrElse(gi) { "" } }
+            val items = remember(mode, gi, UiState.libVersion) { Native.groupItems(mode, gi) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.browseOpen = -1 }) {
                     Icon(Icons.Back, if (mode == Native.COUNTRIES) "All countries" else "All genres")
@@ -147,6 +157,30 @@ private fun BrowseList(onPlace: () -> Unit) {
     }
 }
 
+/** Stations from import/ (playlists, Add Station, Open with) that have no
+ * town yet. Long-press one to give it a place. */
+@Composable
+private fun UnplacedList() {
+    val stations = remember(UiState.libVersion) { Native.unplaced() }
+    if (stations.isEmpty()) {
+        Empty(
+            "Stations you add by address or open with Ensō Radio appear here, with those from playlists " +
+                "in the import folder. Give one a town and it moves onto the globe.",
+        )
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Text(
+                "Touch and hold a station to give it a town.",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        items(stations.size, key = { stations[it] }) { i -> StationRow(stations[i], showPlace = false, showFile = true) }
+    }
+}
+
 @Composable
 private fun UserList(which: Int, empty: String) {
     val stations = remember(UiState.listsVersion, which) { Native.list(which) }
@@ -161,13 +195,15 @@ private fun UserList(which: Int, empty: String) {
 
 fun stationsText(n: Int) = "$n station${if (n == 1) "" else "s"}"
 
-/** A station: tap to play it. Shows the genre, and the place if asked. */
+/** A station: tap to play it, touch and hold for its details. Shows the
+ * genre, and the place or the file it came from if asked. */
 @Composable
-fun StationRow(si: Int, showPlace: Boolean) {
-    val s = remember(si) { Lib.station(si) }
+fun StationRow(si: Int, showPlace: Boolean, showFile: Boolean = false) {
+    val s = remember(si, UiState.libVersion) { Lib.station(si) }
     val playing = UiState.playStation == si && UiState.active
     val sub = listOfNotNull(
         if (showPlace) Lib.placeLabel(s.place).ifEmpty { null } else null,
+        if (showFile) s.file.ifEmpty { null } else null,
         s.genre.ifEmpty { null },
     ).joinToString(" · ")
     ListItem(
@@ -187,14 +223,17 @@ fun StationRow(si: Int, showPlace: Boolean) {
         trailingContent = { FavouriteButton(si) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier
-            .clickable(onClickLabel = "Play", role = Role.Button) { playStation(si) }
+            .combinedClickable(
+                onClickLabel = "Play", role = Role.Button,
+                onLongClickLabel = "Details", onLongClick = { Nav.showStation(si) },
+            ) { playStation(si) }
             .semantics { if (playing) stateDescription = "Playing" },
     )
 }
 
 @Composable
 fun PlaceRow(pl: Int, showCountry: Boolean, onClick: () -> Unit) {
-    val p = remember(pl) { Lib.place(pl) }
+    val p = remember(pl, UiState.libVersion) { Lib.place(pl) }
     ListItem(
         headlineContent = {
             Text(

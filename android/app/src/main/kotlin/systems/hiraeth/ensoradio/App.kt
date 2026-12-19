@@ -96,21 +96,78 @@ object AppInfo {
     var build = 0
 }
 
-enum class Page { None, Search, NowPlaying, Settings, About }
+enum class Page { None, Search, NowPlaying, Settings, About, Station, PlaceStation, AddStation, Download }
 enum class Anchor { Full, Half, Peek }
 
 /** Where the interface is: the page over the globe, the sheet's tab, Browse. */
 object Nav {
     var page by mutableStateOf(Page.None)
+        private set
+    /** Pages under this one, which back returns to (Station under Place). */
+    private val under = mutableListOf<Page>()
     var tab by mutableIntStateOf(TAB_HERE)
+    /** Countries, genres or Unplaced. */
     var browseMode by mutableIntStateOf(Native.COUNTRIES)
     /** The country (index) or genre (index) open in Browse, or -1. */
     var browseOpen by mutableIntStateOf(-1)
+    /** Its name, to find it again after the list is rebuilt. */
+    private var browseOpenName = ""
+    /** The station on the Station and Place pages, by stream address (indices
+     * change when the list is rebuilt). */
+    var detailUrl by mutableStateOf("")
 
     const val TAB_HERE = 0
     const val TAB_BROWSE = 1
     const val TAB_FAVOURITES = 2
     const val TAB_RECENT = 3
+    const val BROWSE_UNPLACED = 2
+
+    /** Opens a page from the globe (closing any other). */
+    fun open(p: Page) {
+        under.clear()
+        page = p
+    }
+
+    /** Opens a page over the one showing; back returns to it. */
+    fun push(p: Page) {
+        if (page != Page.None) under += page
+        page = p
+    }
+
+    /** Back from a page: to the one under it, or to the globe. */
+    fun back() {
+        page = under.removeLastOrNull() ?: Page.None
+    }
+
+    fun close() = open(Page.None)
+
+    fun openGroup(i: Int, name: String) {
+        browseOpen = i
+        browseOpenName = name
+    }
+
+    fun showStation(si: Int) {
+        detailUrl = Lib.station(si).url
+        push(Page.Station)
+    }
+
+    /** Goes up to ask the sheet to rise to half height (portrait). */
+    var raiseSheet by mutableIntStateOf(0)
+
+    /** Browse, Unplaced: where added and opened stations go. */
+    fun showUnplaced() {
+        close()
+        tab = TAB_BROWSE
+        browseMode = BROWSE_UNPLACED
+        browseOpen = -1
+        raiseSheet++
+    }
+
+    /** The list was rebuilt: find the open country or genre again by name. */
+    fun libraryChanged() {
+        if (browseOpen < 0 || browseMode == BROWSE_UNPLACED) return
+        browseOpen = Native.groupNames(browseMode).indexOf(browseOpenName)
+    }
 }
 
 /** The bottom sheet: its offset from the top of its full height, in px. */
@@ -191,6 +248,10 @@ fun EnsoApp() {
                     Page.NowPlaying -> NowPlayingPage()
                     Page.Settings -> SettingsPage()
                     Page.About -> AboutPage()
+                    Page.Station -> StationPage()
+                    Page.PlaceStation -> PlaceStationPage()
+                    Page.AddStation -> AddStationPage()
+                    Page.Download -> DownloadPage()
                     Page.None -> {}
                 }
             }
@@ -209,7 +270,7 @@ fun EnsoApp() {
             events.collect { if (pageOpen) backProgress = it.progress }
             backProgress = 0f
             when {
-                Nav.page != Page.None -> Nav.page = Page.None
+                Nav.page != Page.None -> Nav.back()
                 Nav.tab == Nav.TAB_BROWSE && Nav.browseOpen >= 0 && sheet.anchor != Anchor.Peek -> Nav.browseOpen = -1
                 else -> scope.launch { sheet.animateTo(Anchor.Peek) }
             }
@@ -226,6 +287,9 @@ private fun PortraitLayout(sheet: Sheet) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Native.setGlobeLeft(0) }
+    LaunchedEffect(Nav.raiseSheet) {
+        if (Nav.raiseSheet > 0 && sheet.anchor == Anchor.Peek) sheet.animateTo(Anchor.Half)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fullH = constraints.maxHeight.toFloat()
         val top = WindowInsets.statusBars.getTop(density) + with(density) { 76.dp.toPx() }
@@ -439,7 +503,7 @@ private fun SearchBar(modifier: Modifier) {
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable(onClickLabel = "Search") { Nav.page = Page.Search },
+                    .clickable(onClickLabel = "Search") { Nav.open(Page.Search) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Search, null, Modifier.padding(start = 16.dp, end = 12.dp))
@@ -453,8 +517,10 @@ private fun SearchBar(modifier: Modifier) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.More, "Menu") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; Nav.page = Page.Settings })
-                    DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; Nav.page = Page.About })
+                    DropdownMenuItem(text = { Text("Add station by address") }, onClick = { menu = false; Nav.open(Page.AddStation) })
+                    DropdownMenuItem(text = { Text("Download station list") }, onClick = { menu = false; Nav.open(Page.Download) })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; Nav.open(Page.Settings) })
+                    DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; Nav.open(Page.About) })
                 }
             }
         }
@@ -467,7 +533,7 @@ private fun MiniPlayer() {
     if (!UiState.active || UiState.playStation < 0) return
     val playing = UiState.playState == Playback.PLAYING || UiState.playState == Playback.CONNECTING
     Surface(
-        onClick = { Nav.page = Page.NowPlaying },
+        onClick = { Nav.open(Page.NowPlaying) },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),

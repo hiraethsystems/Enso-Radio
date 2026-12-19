@@ -3268,3 +3268,99 @@ works as on Linux, off by default.
   Proposed: as on Linux, off by default, said plainly in Settings and the
   README.
 - No new libraries are expected for P1-P4.
+
+## P1: your stations (build 25, 2026-12-19)
+
+The first milestone of the plan above (and the old A5).
+
+**`core/` from Linux 0.9.3:** `placenames.c`, `webtile.c`, the station
+filter (`stations_filter`) and `notes_format`, with their tests. `stick.c`
+is left out (desktop windows). 4,871 checks pass on the PC and on the
+emulator.
+
+**The list can change while the app runs.** Until now the library was
+read-only once loaded, and the interface read it from any thread without a
+lock. Now:
+- The main loop owns it and rebuilds it (`reload_library`, `CMD_RELOAD`)
+  from `stations.txt` and `import/` (`playlist_dir_source`, as on Linux).
+  The new library is built first, then swapped in under a write lock
+  (`SDL_RWLock`), so the interface waits only for the swap. The build
+  itself runs on the loop, though: 0.8 s for 67,000 stations on the
+  emulator, during which the globe stands still. Building on another
+  thread would hide that; not done yet.
+- The interface's JNI calls (`ui_jni.c`) read it between `app_lib_read()`
+  and `app_lib_done()`. Writes to the station files go through a files
+  lock.
+- Station and place numbers change with each rebuild. The playing station
+  is found again by its address (it stops if it has gone);
+  `MainActivity.libraryReady` tells the interface, which clears its cached
+  rows and raises `UiState.libVersion`, which every list's `remember` keys
+  on. The Station and Place pages hold a station by its address, and an
+  open country or genre in Browse is found again by name.
+- After a rebuild the place under the ring counts as already tuned, so
+  reloading never starts it playing (`globeview_library_changed`).
+
+**What's new for the user:**
+- **Browse, Unplaced:** stations from `import/` without a town, with the
+  file each came from. Touch and hold any station for its **Station**
+  page: Play, Favourite, Copy address, website, notes, the file and line it
+  came from, and **Give it a town** if it has none.
+- **Give it a town** (Place This Station): find a town already in the list
+  (fills in the town, country and position) or type them. It appends a
+  line to `stations.txt` (`imported from <file>` in its notes), which hides
+  the `import/` entry, as on Linux. The globe flies there; whatever is
+  playing carries on.
+- **Add station by address** (menu): name and address, into
+  `import/added-by-url.m3u`; it plays straight away and Browse opens at
+  Unplaced. An address already in the list just plays.
+- **Open with Ensō Radio** (`Opener.kt`): intent filters for M3U, M3U8 and
+  PLS by MIME type (files and links) and for links ending in `.m3u`,
+  `.m3u8` or `.pls`.
+  - A link is added by its address, as above; the player already follows
+    playlist links and plays HLS links as streams.
+  - A file is copied into `import/` under a free name and its first station
+    plays. An HLS stream's own playlist (`#EXT-X-` lines) is refused with a
+    message, as it only plays from its address.
+  - An intent that starts the app waits until the list has loaded.
+- **Download station list** (menu): the Linux code (`list_download.c`,
+  unchanged but for the folders in `fs.c`) on its own thread, with the
+  Linux options and defaults on one page, progress, Stop, the summary, then
+  **Replace my station list** (old list kept as
+  `stations-backup-<date>.txt`) or **Keep my list**. A partial wake lock is
+  held while it runs. Credits: Natural Earth added to About.
+- The sheet rises to half height when the app sends you to a list
+  (Unplaced).
+
+**Checked on the emulator:**
+- Opening a PLS link (running and from a cold start): added, list
+  rebuilt, playing in 2 s.
+- Opening a PLS file: copied to `import/soma.pls`, two stations under
+  Unplaced, the first playing.
+- Giving one a town (found "Swansea" in the list): line appended, the globe
+  flew to Swansea, the other station kept playing, Here listed it.
+- Download station list for Ireland (233 stations, GeoNames and borders
+  downloaded and cached) and Replace; then the whole directory (67,549
+  stations, 139 pages, about 5 minutes) and Replace (backup `-2`, list
+  rebuilt in 0.8 s, favourites and imports kept).
+- Landscape. The app compiles with no Kotlin or C warnings, and the
+  `r8test` build (release with R8) builds.
+
+**Known issues:**
+- **Memory while building a downloaded list:** native memory peaked at
+  about 670 MB for the whole directory (Radio Browser's JSON in memory),
+  back to 75 MB afterwards. Fine on the S25 Ultra; a phone with 4 GB or
+  less might have the app stopped by Android part-way. Untested; a smaller
+  download (a few countries, or Most stations) needs far less.
+- **Leaving the app during a download:** it carries on in the background
+  while Android keeps the app (the wake lock keeps the phone awake), but
+  Android may stop a background app it needs memory for. Untested on the
+  phone; Samsung's battery management may differ.
+- **Web links open in the browser by default:** a link tapped in Chrome or
+  another browser stays there unless you pick Ensō Radio with "Open with"
+  (only verified app links skip the browser, and these are other people's
+  sites). Links from other apps offer a choice as usual.
+- **Phones in landscape:** the side panel has little room left under the
+  Browse chips, so the lists there are cramped (true of every tab before
+  P1 too). To fix in P2.
+- The globe stands still for the rebuild after a change (0.8 s with the
+  whole directory on the emulator).

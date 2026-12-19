@@ -1,5 +1,6 @@
 package systems.hiraeth.ensoradio
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
@@ -76,6 +77,14 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
             compose,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
+        Opener.take(this, intent)
+    }
+
+    /** A playlist opened with the app while it's running (singleTask). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Opener.take(this, intent)
     }
 
     override fun onStart() {
@@ -123,13 +132,20 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         }
     }
 
-    /** From native code (SDL's thread): the library has loaded. */
+    /** From native code (SDL's thread): the library has loaded, or been
+     * built again from the files, so indices from before are stale. */
     @Suppress("unused")
     fun libraryReady(stations: Int) {
-        Native.command(Native.CMD_PREBUFFER, Prefs.bufferKb)
+        val first = !UiState.ready
+        if (first) Native.command(Native.CMD_PREBUFFER, Prefs.bufferKb)
         runOnUiThread {
+            Lib.clear()
             UiState.stationCount = stations
+            UiState.libVersion++
+            UiState.listsVersion++
+            Nav.libraryChanged()
             UiState.ready = true
+            Opener.ready(this)
         }
     }
 

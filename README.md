@@ -37,6 +37,14 @@ are developed and released separately.
   directory, from 22 November 2026. Stations change address and close, so
   keeping your list up to date is up to you. The app never downloads
   anything you didn't ask for.
+- Your own stations: add one by its address (menu > Add station by
+  address), open M3U, M3U8 and PLS playlists and links with Ensō Radio, or
+  drop playlists into the `import` folder. They show under Browse, Unplaced;
+  touch and hold one to give it a town and put it on the globe.
+- Download station list (menu): a fresh list from today's Radio Browser,
+  made the same way as the included one, with your choice of formats,
+  countries, tag, bitrate and size. Nothing changes until you choose
+  Replace my station list, which keeps your old list as a backup.
 - No Google Play Services, no analytics, no ads, no account.
 
 ## Installing
@@ -61,6 +69,17 @@ the first time it starts and never overwrites it afterwards, so your edits
 are kept. Android deletes that folder when the app is uninstalled, so copy
 your files off first.
 
+Also there:
+
+- `import/`: M3U, M3U8 and PLS playlists. Stations added by address go in
+  `import/added-by-url.m3u`, and playlists opened with Ensō Radio are copied
+  here.
+- `cache/`: GeoNames' town list and Natural Earth's borders, downloaded the
+  first time you use Download station list (about 14 MB) and kept for next
+  time.
+- `stations-new.txt` and `stations-backup-<date>.txt`: a downloaded list
+  waiting to be used, and your old lists after replacing them.
+
 **Updating from 0.9.0:** 0.9.0 had a different app ID
 (`systems.hiraeth.dxgarden`), so this version installs as a new app beside
 it rather than over it, and Android doesn't let one app read another's
@@ -69,11 +88,22 @@ folder. If you changed `stations.txt` or have favourites, copy
 `Android/data/systems.hiraeth.ensoradio/files/` (start the new version once
 first so the folder exists), then uninstall 0.9.0.
 
+## Downloading a fresh station list
+
+Menu > Download station list builds a new list from Radio Browser. By
+default it takes every station in every format the app plays, HLS included,
+and places the stations Radio Browser has no position for by their region
+or name, or in their country's Country-wide place (a light blue dot). The
+whole directory takes about five minutes: Radio Browser is asked for one
+page of 500 stations a second, to go easy on its volunteer-run servers.
+Stations you added or placed in `stations.txt` are only in the backup after
+replacing it; those in `import/` stay. Favourites and recent stations stay
+too, as they go by stream address.
+
 ## Not yet
 
-- Adding a station by its address, opening M3U and PLS playlists with Ensō
-  Radio, and Download Station List (a fresh list from Radio Browser, when
-  you ask). For now, edit `stations.txt` from a computer.
+- Holding a station while you browse, Random Place, map lines, place names
+  and sharper close-up imagery, which the Linux version has. They're next.
 - F-Droid. Releases are here on GitHub for now.
 
 Progress and design decisions are in `NOTES.md`.

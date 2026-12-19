@@ -35,6 +35,9 @@ void globeview_event(const SDL_Event *e, int w, int h);
 void globeview_frame(int w, int h, float density, double unix_s);
 /* Turns the globe to a place (from the interface); play: also plays it. */
 void globeview_show_place(int place, int play);
+/* The library was rebuilt (same pointer, new contents): new dots, and
+ * nothing tuned until the crosshair rests again. */
+void globeview_library_changed(void);
 /* The GL context was lost and remade. */
 void globeview_gl_reset(void);
 
