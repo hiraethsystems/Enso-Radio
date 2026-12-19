@@ -93,6 +93,30 @@ JNIEXPORT jintArray JNICALL JNI_FN(placeStations)(JNIEnv *env, jclass cls, jint 
     return a;
 }
 
+/* A place's stations whose name, genre or format match the words of a
+ * filter (core/search.c's stations_filter), in the place's order. */
+JNIEXPORT jintArray JNICALL JNI_FN(filterPlace)(JNIEnv *env, jclass cls, jint pl, jstring jq)
+{
+    const library *lib = app_lib_read();
+    const char *q = jq ? (*env)->GetStringUTFChars(env, jq, NULL) : NULL;
+    jintArray a = NULL;
+    (void)cls;
+    if (lib && q && pl >= 0 && pl < lib->n_places) {
+        const place *p = &lib->places[pl];
+        int *out = malloc(sizeof(int) * (size_t)(p->n_stations + 1));
+        int n = out ? stations_filter(lib, p->stations, p->n_stations, q, out) : -1;
+        if (n >= 0)
+            a = ints(env, out, n);
+        free(out);
+    }
+    if (!a)
+        a = ints(env, NULL, 0);
+    if (q)
+        (*env)->ReleaseStringUTFChars(env, jq, q);
+    app_lib_done(lib);
+    return a;
+}
+
 /* Imported stations without a place, by name. */
 JNIEXPORT jintArray JNICALL JNI_FN(unplaced)(JNIEnv *env, jclass cls)
 {

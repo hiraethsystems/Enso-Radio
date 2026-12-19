@@ -34,8 +34,18 @@ object UiState {
 
     val active: Boolean get() = playState != Playback.STOPPED
 
+    /** The playing station is held: the globe doesn't change it. */
+    var held by mutableStateOf(false)
+        private set
+
+    fun hold(on: Boolean) {
+        held = on && playStation >= 0
+        Native.command(Native.CMD_HOLD, if (held) 1 else 0)
+    }
+
     fun playback(state: Int, station: Int, name: String, detail: String, place: String) {
         if (station != playStation) listsVersion++
+        if (station < 0) held = false // stopping lets go, here and natively
         playState = state
         playStation = station
         playName = name
@@ -66,6 +76,9 @@ object Prefs {
     /** Daylight everywhere on the globe, instead of the real night side. */
     var allDay by mutableStateOf(false)
         private set
+    /** The place under the ring plays once it has rested there. */
+    var autoPlay by mutableStateOf(true)
+        private set
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("interface", Context.MODE_PRIVATE)
@@ -74,6 +87,7 @@ object Prefs {
         haptics = sp.getBoolean("haptics", true)
         bufferKb = sp.getInt("buffer_kb", 64)
         allDay = sp.getBoolean("all_day", false)
+        autoPlay = sp.getBoolean("auto_play", true)
     }
 
     fun changeColours(v: String) { colours = v; sp.edit().putString("colours", v).apply() }
@@ -83,6 +97,11 @@ object Prefs {
         bufferKb = v
         sp.edit().putInt("buffer_kb", v).apply()
         Native.command(Native.CMD_PREBUFFER, v)
+    }
+    fun changeAutoPlay(v: Boolean) {
+        autoPlay = v
+        sp.edit().putBoolean("auto_play", v).apply()
+        Native.command(Native.CMD_AUTO_PLAY, if (v) 1 else 0)
     }
     fun changeAllDay(v: Boolean) {
         allDay = v

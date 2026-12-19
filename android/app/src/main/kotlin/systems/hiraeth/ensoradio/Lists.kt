@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +81,9 @@ private fun Empty(text: String) {
     }
 }
 
+/** Places with at least this many stations get a filter. */
+private const val FILTER_FROM = 8
+
 /** The tuned place's stations. */
 @Composable
 private fun HereList() {
@@ -85,9 +92,43 @@ private fun HereList() {
         Empty("Turn the globe: the place under the ring plays, and its stations are listed here.")
         return
     }
-    val stations = remember(pl, UiState.libVersion) { Native.placeStations(pl) }
+    val all = remember(pl, UiState.libVersion) { Native.placeStations(pl) }
+    // A filter for places with many stations (a big city, a country's
+    // Country-wide place); it starts empty for each place.
+    var query by remember(pl) { mutableStateOf("") }
+    val stations = remember(pl, UiState.libVersion, query) {
+        if (query.isBlank()) all else Native.filterPlace(pl, query)
+    }
     val state = remember(pl) { androidx.compose.foundation.lazy.LazyListState() }
+    LaunchedEffect(query) { if (query.isNotEmpty()) state.scrollToItem(0) }
+    // The filter is the list's first row, so it scrolls away with it.
     LazyColumn(Modifier.fillMaxSize(), state = state) {
+        if (all.size >= FILTER_FROM) {
+            item(key = "filter") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    placeholder = { Text("Filter ${all.size} stations", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(Icons.Search, null) },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { IconButton(onClick = { query = "" }) { Icon(Icons.Close, "Clear the filter") } }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                )
+            }
+        }
+        if (stations.isEmpty() && query.isNotBlank()) {
+            item(key = "none") {
+                Text(
+                    "No station here matches \"${query.trim()}\".",
+                    Modifier.padding(24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
         items(stations.size, key = { stations[it] }) { i -> StationRow(stations[i], showPlace = false) }
     }
 }
@@ -263,6 +304,24 @@ fun FavouriteButton(si: Int) {
         Icon(
             if (fav) Icons.Star else Icons.StarOutline, null,
             tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** A pin that holds the playing station while you browse the globe. */
+@Composable
+fun HoldButton() {
+    val held = UiState.held
+    IconToggleButton(
+        checked = held,
+        onCheckedChange = { UiState.hold(it) },
+        modifier = Modifier.semantics {
+            contentDescription = if (held) "Let go of this station" else "Hold this station while you browse"
+        },
+    ) {
+        Icon(
+            if (held) Icons.Pin else Icons.PinOutline, null,
+            tint = if (held) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

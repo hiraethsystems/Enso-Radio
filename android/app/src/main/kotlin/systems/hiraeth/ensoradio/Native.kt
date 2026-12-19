@@ -17,6 +17,10 @@ object Native {
     const val CMD_GLOBE_DETAIL = 13
     const val CMD_RELOAD = 14
     const val CMD_ALL_DAY = 15
+    const val CMD_HOLD = 16
+    const val CMD_AUTO_PLAY = 17
+    const val CMD_RANDOM = 18
+    const val CMD_SHOW_PLAYING = 19
 
     const val COUNTRIES = 0
     const val GENRES = 1
@@ -27,6 +31,7 @@ object Native {
     /** name, country, station count, "1" if Country-wide, latitude, longitude */
     @JvmStatic external fun place(place: Int): Array<String>
     @JvmStatic external fun placeStations(place: Int): IntArray
+    @JvmStatic external fun filterPlace(place: Int, query: String): IntArray
     /** Imported stations without a place, by name. */
     @JvmStatic external fun unplaced(): IntArray
     /** name, genre, city, country, url, place index, notes, file, line */

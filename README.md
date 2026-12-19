@@ -25,9 +25,11 @@ are developed and released separately.
 - A globe from NASA's satellite imagery, with a moving day and night side and
   city lights at night, or daylight everywhere if you'd rather (Settings).
   Drag to spin it, pinch or double-tap to zoom.
-- Hold a place under the ring and it plays. Search for stations and places,
-  browse by country or genre, keep favourites, and go back to recent
-  stations.
+- Hold a place under the ring and it plays (or turn that off and tap to
+  play). Search for stations and places, browse by country or genre, keep
+  favourites, and go back to recent stations. Big places get a filter.
+- Pin the station playing to keep it while you browse the globe, jump to a
+  random place, and fly back to the station playing.
 - Plays MP3, AAC and HE-AAC, Ogg Vorbis, Opus and FLAC, and HLS streams.
   Shows the song playing when the station sends it.
 - Keeps playing in the background and with the screen off, with controls in
@@ -103,8 +105,8 @@ too, as they go by stream address.
 
 ## Not yet
 
-- Holding a station while you browse, Random Place, map lines, place names
-  and sharper close-up imagery, which the Linux version has. They're next.
+- Map lines, place names and sharper close-up imagery, which the Linux
+  version has. They're next.
 - F-Droid. Releases are here on GitHub for now.
 
 Progress and design decisions are in `NOTES.md`.

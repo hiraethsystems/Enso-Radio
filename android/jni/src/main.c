@@ -60,6 +60,9 @@ static char *dir;           /* the data folder, ending in '/' */
 static library lib;
 static config cfg;
 static int cur_station = -1;
+/* Hold: the globe doesn't change the station while browsing; picking one
+ * from a list still does (and keeps holding). Stop lets go. */
+static int hold;
 static double fixed_time;   /* --time, or 0 for now */
 static const char *test_url; /* --play */
 static int paused;          /* paused by the user: cur_station resumes on play */
@@ -242,6 +245,7 @@ static void reload_library(void)
     if (was_playing && cur_station < 0) {
         LOG("library: the playing station has gone from the list; stopping");
         paused = 0;
+        hold = 0;
         player_stop();
     }
     globeview_library_changed();
@@ -438,6 +442,34 @@ static int playing_station(void)
     return cur_station;
 }
 
+static int station_held(void)
+{
+    return hold;
+}
+
+/* Random Place: a place with stations, turned to; one of its stations
+ * plays, unless a station is held. */
+static void random_place(void)
+{
+    int tries, p = -1;
+    for (tries = 0; tries < 100 && lib.n_places > 0; tries++) {
+        int k = SDL_rand(lib.n_places);
+        if (lib.places[k].n_stations > 0) {
+            p = k;
+            break;
+        }
+    }
+    if (p < 0)
+        return;
+    LOG("command: random place %s, %s", lib.places[p].name, lib.places[p].country);
+    globeview_show_place(p, 0);
+    if (!hold) {
+        paused = 0;
+        test_url = NULL;
+        play_station(lib.places[p].stations[SDL_rand(lib.places[p].n_stations)]);
+    }
+}
+
 /* From any thread (Playback.kt, on Android's main thread): queue a command
  * for the loop, which takes it within 100 ms even in the background. */
 JNIEXPORT void JNICALL Java_systems_hiraeth_ensoradio_Playback_nativeCommand(JNIEnv *env, jclass cls,
@@ -533,6 +565,7 @@ static void command(int cmd, int arg)
     case CMD_STOP:
         LOG("command: stop");
         paused = 0;
+        hold = 0;
         cur_station = -1;
         test_url = NULL;
         player_stop();
@@ -571,6 +604,21 @@ static void command(int cmd, int arg)
             player_set_prebuffer(prebuffer_bytes);
             LOG("command: prebuffer %d KB", arg);
         }
+        break;
+    case CMD_HOLD:
+        hold = arg && cur_station >= 0;
+        LOG("command: %s", hold ? "hold the station" : "let go of the station");
+        break;
+    case CMD_AUTO_PLAY:
+        globeview_set_auto_play(arg != 0);
+        LOG("command: auto-play %s", arg ? "on" : "off");
+        break;
+    case CMD_RANDOM:
+        random_place();
+        break;
+    case CMD_SHOW_PLAYING:
+        LOG("command: back to the playing station");
+        globeview_show_playing();
         break;
     case CMD_ALL_DAY:
         earth_set_all_day(arg != 0);
@@ -886,10 +934,12 @@ int main(int argc, char *argv[])
     load_list(&favs, "favourites.txt");
     load_list(&recent, "recent.txt");
     LOG("lists: %d favourites, %d recent", favs.count, recent.count);
+    SDL_zero(hooks);
     hooks.play = play_station;
     hooks.playing = playing_station;
     hooks.label = bridge_globe_label;
     hooks.tick = bridge_haptic_tick;
+    hooks.held = station_held;
     globeview_init(&lib, &cfg, &hooks, "earth-day.pack", "earth-night.pack");
     load_globe_detail();
     SDL_AddEventWatch(lifecycle, NULL);

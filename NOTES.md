@@ -3400,3 +3400,41 @@ Also:
   tools still give the same output (checked on a small made-up snapshot;
   the full `tests/compare_listtool.sh` needs a saved snapshot, not on
   this PC). The Linux app's copy needs the same change.
+
+## P2: browsing without losing the station (build 27, 2026-12-19)
+
+As on Linux, fitted to touch:
+
+- **Hold.** A pin on the mini player and in Now Playing. While held, the
+  ring resting on a place doesn't change the station, and tapping a dot
+  only turns the globe there (its stations show in the Here tab). Picking
+  a station from a list still plays it, and it stays held. Stop lets go,
+  and so does the station leaving the list on a reload. The native side
+  owns the state (`hold` in `main.c`); the interface clears its pin when
+  it sees the station stop.
+- **Back to the playing station:** a small round button on the globe,
+  under the search bar, shown only while the ring is somewhere else.
+  Also "Show on globe" in Now Playing.
+- **Random place:** the other round button (always there). A random place
+  with stations, and a random one of its stations plays, unless one is
+  held, when it only shows the place.
+- **Settings › Globe › Play the place under the ring** (on by default,
+  Linux's "Play the place under the crosshair"; config `[globe]
+  auto_tune`, as on Linux). Off, a place plays when its dot is tapped or
+  a station is picked from a list. The ring's progress arc only shows
+  when resting would play.
+- **A filter in the Here tab** for places with 8 or more stations
+  (London has 527): name, genre or format, with `stations_filter` from
+  `core/search.c`. It's the list's first row, so it scrolls away with it.
+- The **station details** page from a long press was already done in P1.
+- **Landscape on phones.** When the panel is under 560 dp tall, the search
+  bar and place row slide away as a list scrolls up and come back as it
+  scrolls down; the player and tabs stay. Taller panels (tablets) are as
+  before. The build number isn't in the short panel; it's in About.
+
+Checked on the emulator: Hold kept a London station through Random
+place (to Mexico) and the ring resting there; Back to the playing
+station flew back; Random with Hold off played a station in Ecuador;
+the landscape header slid away and back; portrait buttons sit under the
+search bar. Not checked: Auto-play off (a small change in the dwell
+check; for the phone), and how all this feels to use **[me]**.

@@ -18,7 +18,11 @@ enum {
     CMD_PREBUFFER,         /* arg: KB before playing starts */
     CMD_GLOBE_DETAIL,      /* the full-detail packs were downloaded or removed */
     CMD_RELOAD,            /* the station files changed: build the library again */
-    CMD_ALL_DAY            /* arg: 1 daylight everywhere, 0 day and night */
+    CMD_ALL_DAY,           /* arg: 1 daylight everywhere, 0 day and night */
+    CMD_HOLD,              /* arg: 1 hold the playing station, 0 let go */
+    CMD_AUTO_PLAY,         /* arg: 1 the place under the crosshair plays, 0 only when picked */
+    CMD_RANDOM,            /* a random place: plays one of its stations, unless one is held */
+    CMD_SHOW_PLAYING       /* turns the globe to the playing station's place */
 };
 
 /* What to do with the station given to app_request_reload. */

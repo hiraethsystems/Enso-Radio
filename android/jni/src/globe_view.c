@@ -44,6 +44,7 @@ static double fly_lat, fly_lon;
 static v3 spin_axis;      /* coasting: the camera turns about this unit axis */
 static double spin_rate;  /* ... at this many radians per second */
 static globe_dwell dwell;
+static int auto_play = 1; /* the place under the crosshair plays */
 static int candidate = -1, started;
 static int px_w, px_h;
 static float dens = 1.0f;
@@ -155,6 +156,7 @@ void globeview_init(const library *lib, const config *cfg, const globeview_hooks
     cam.alt = config_get_int(cfg, "globe", "alt_km", 7000, (int)GLOBE_ALT_MIN,
                              (int)GLOBE_ALT_MAX);
     alt_target = cam.alt;
+    auto_play = config_get_int(cfg, "globe", "auto_tune", 1, 0, 1);
     globe_dwell_init(&dwell);
     if (earth_init(day_pack, night_pack) != 0)
         LOG("globe: could not start the renderer");
@@ -187,6 +189,25 @@ void globeview_save(config *cfg)
     config_set_int(cfg, "globe", "lat_x100", (int)lround(cam.lat * 100));
     config_set_int(cfg, "globe", "lon_x100", (int)lround(cam.lon * 100));
     config_set_int(cfg, "globe", "alt_km", (int)lround(alt_target));
+    config_set_int(cfg, "globe", "auto_tune", auto_play);
+}
+
+void globeview_set_auto_play(int on)
+{
+    auto_play = on != 0;
+    /* Turning it on over a place shouldn't play that place at once. */
+    globe_dwell_force(&dwell, candidate);
+}
+
+int globeview_auto_play(void)
+{
+    return auto_play;
+}
+
+/* Whether resting the crosshair on a place plays it. */
+static int dwell_plays(void)
+{
+    return auto_play && !(H.held && H.held());
 }
 
 void globeview_gl_reset(void)
@@ -258,6 +279,11 @@ void globeview_show_place(int pl, int play)
     focus_place(pl);
     if (play)
         tune(pl);
+}
+
+void globeview_show_playing(void)
+{
+    focus_place(playing_place());
 }
 
 /* Where the grabbed point is on screen with the camera at (lat, lon). */
@@ -463,13 +489,15 @@ static void on_tap(double x, double y, Uint64 now_ms)
     last_tap_ms = now_ms;
     last_tap_x = x;
     last_tap_y = y;
-    /* A tap on a dot turns to it and plays it. */
+    /* A tap on a dot turns to it and plays it; with a station held, only
+     * turns to it, so its stations show in the Here tab. */
     {
         int p = earth_pick(&cam, px_w, px_h, x, y, DOT_TAP_DP * dens);
         if (p >= 0) {
             LOG("globe: tapped %s, %s", L->places[p].name, L->places[p].country);
             focus_place(p);
-            tune(p);
+            if (!(H.held && H.held()))
+                tune(p);
             if (H.tick)
                 H.tick();
         }
@@ -652,14 +680,14 @@ void globeview_frame(int w, int h, float density, double unix_s)
         /* While a finger is down the timer follows the candidate but
          * doesn't fire; it tunes once the globe is let go. */
         int t = globe_dwell_update(&dwell, candidate, now, n_fingers ? 1e9 : DWELL_S);
-        if (t >= 0) {
+        if (t >= 0 && dwell_plays()) {
             LOG("globe: tuned to %s, %s", L->places[t].name, L->places[t].country);
             tune(t);
             if (H.tick)
                 H.tick();
         }
     }
-    if (candidate >= 0 && candidate != playing_place())
+    if (candidate >= 0 && candidate != playing_place() && dwell_plays())
         progress = globe_dwell_progress(&dwell, now, DWELL_S);
     update_label();
 

@@ -20,6 +20,7 @@ typedef struct {
     /* The place label: the place index (or -1), its name and a detail line. */
     void (*label)(int place, const char *name, const char *detail);
     void (*tick)(void);         /* a light haptic tick: tuned to a new place */
+    int (*held)(void);          /* 1: a station is held, the globe doesn't change it */
 } globeview_hooks;
 
 /* Needs a current GL context. Reads the saved camera from cfg. */
@@ -35,6 +36,13 @@ void globeview_event(const SDL_Event *e, int w, int h);
 void globeview_frame(int w, int h, float density, double unix_s);
 /* Turns the globe to a place (from the interface); play: also plays it. */
 void globeview_show_place(int place, int play);
+/* Auto-play: the place under the crosshair plays once it has rested there
+ * (on by default). Off, or with a station held, a place plays only when
+ * its dot is tapped (not while held) or a station is picked from a list. */
+void globeview_set_auto_play(int on);
+int globeview_auto_play(void);
+/* Turns the globe to the place playing (Back to Playing Station). */
+void globeview_show_playing(void);
 /* The library was rebuilt (same pointer, new contents): new dots, and
  * nothing tuned until the crosshair rests again. */
 void globeview_library_changed(void);

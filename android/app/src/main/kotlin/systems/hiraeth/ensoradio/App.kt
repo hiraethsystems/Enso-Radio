@@ -40,6 +40,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -304,7 +309,15 @@ private fun PortraitLayout(sheet: Sheet) {
             sheet.placed = true
         }
 
-        if (sheet.anchor != Anchor.Full) GlobeLabel(Modifier.fillMaxSize())
+        if (sheet.anchor != Anchor.Full) {
+            GlobeLabel(Modifier.fillMaxSize())
+            GlobeButtons(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
+                    .padding(top = 76.dp, end = 16.dp)
+            )
+        }
 
         SearchBar(
             Modifier
@@ -395,6 +408,7 @@ private fun LandscapeLayout(sheet: Sheet) {
     LaunchedEffect(Unit) { sheet.anchor = Anchor.Peek }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelW = minOf(420.dp, maxWidth * 0.45f)
+        val roomy = maxHeight >= 560.dp
         Row(Modifier.fillMaxSize()) {
             Surface(
                 Modifier
@@ -414,14 +428,97 @@ private fun LandscapeLayout(sheet: Sheet) {
                             .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
                     )
                 ) {
-                    SearchBar(Modifier.padding(12.dp))
-                    MiniPlayer()
-                    PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
-                    SheetBody(Modifier.weight(1f), onPlace = {})
-                    BuildTag(Modifier.padding(start = 16.dp, bottom = 6.dp))
+                    if (roomy) {
+                        SearchBar(Modifier.padding(12.dp))
+                        MiniPlayer()
+                        PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
+                        SheetBody(Modifier.weight(1f), onPlace = {})
+                        BuildTag(Modifier.padding(start = 16.dp, bottom = 6.dp))
+                    } else {
+                        ShortPanel()
+                    }
                 }
             }
-            GlobeLabel(Modifier.weight(1f).fillMaxHeight())
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                GlobeLabel(Modifier.fillMaxSize())
+                GlobeButtons(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Top + WindowInsetsSides.End)
+                        )
+                        .padding(12.dp)
+                )
+            }
+        }
+    }
+}
+
+/** A phone on its side has little height: the search bar and place row
+ *  slide away as a list scrolls up, and come back as it scrolls down, so
+ *  the lists keep most of the panel. The player and tabs stay. */
+@Composable
+private fun ColumnScope.ShortPanel() {
+    var headerH by remember { mutableFloatStateOf(0f) }
+    var shift by remember { mutableFloatStateOf(0f) } // 0 (shown) to -headerH (hidden)
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0) return Offset.Zero
+                val next = (shift + available.y).coerceIn(-headerH, 0f)
+                val used = next - shift
+                shift = next
+                return Offset(0f, used)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0) return Offset.Zero
+                val next = (shift + available.y).coerceIn(-headerH, 0f)
+                val used = next - shift
+                shift = next
+                return Offset(0f, used)
+            }
+        }
+    }
+    Column(Modifier.weight(1f).nestedScroll(connection)) {
+        Box(
+            Modifier
+                .clipToBounds()
+                .layout { m, c ->
+                    val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    val h = (p.height + shift).roundToInt().coerceAtLeast(0)
+                    layout(p.width, h) { p.place(0, shift.roundToInt()) }
+                }
+        ) {
+            Column(Modifier.onSizeChanged { headerH = it.height.toFloat() }) {
+                SearchBar(Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
+            }
+        }
+        MiniPlayer()
+        SheetBody(Modifier.weight(1f), onPlace = {})
+    }
+}
+
+/** Small round buttons over the globe: Random Place, and Back to the
+ *  Playing Station when the ring is somewhere else. */
+@Composable
+private fun GlobeButtons(modifier: Modifier) {
+    val si = UiState.playStation
+    val playingPlace = remember(si, UiState.libVersion) {
+        if (si >= 0 && UiState.ready) Lib.station(si).place else -1
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SmallFloatingActionButton(
+            onClick = { Native.command(Native.CMD_RANDOM, 0) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) { Icon(Icons.Shuffle, "Random place") }
+        if (UiState.active && playingPlace >= 0 && UiState.labelPlace != playingPlace) {
+            SmallFloatingActionButton(
+                onClick = { Native.command(Native.CMD_SHOW_PLAYING, 0) },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) { Icon(Icons.Locate, "Back to the playing station") }
         }
     }
 }
@@ -552,6 +649,7 @@ private fun MiniPlayer() {
                 )
             }
             FavouriteButton(UiState.playStation)
+            HoldButton()
             IconButton(onClick = { Native.command(if (playing) Playback.CMD_PAUSE else Playback.CMD_PLAY, 0) }) {
                 Icon(if (playing) Icons.Pause else Icons.Play, if (playing) "Pause" else "Play")
             }

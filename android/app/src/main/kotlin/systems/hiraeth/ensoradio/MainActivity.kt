@@ -140,6 +140,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         if (first) {
             Native.command(Native.CMD_PREBUFFER, Prefs.bufferKb)
             Native.command(Native.CMD_ALL_DAY, if (Prefs.allDay) 1 else 0)
+            Native.command(Native.CMD_AUTO_PLAY, if (Prefs.autoPlay) 1 else 0)
         }
         runOnUiThread {
             Lib.clear()

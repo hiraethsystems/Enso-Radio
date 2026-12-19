@@ -197,6 +197,20 @@ fun NowPlayingPage() {
                     OutlinedButton(onClick = { Nav.detailUrl = s.url; Nav.push(Page.PlaceStation) }) { Text("Give it a town") }
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HoldButton()
+                Column(Modifier.weight(1f)) {
+                    Text(if (UiState.held) "Held" else "Hold", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (UiState.held) "Browse the globe freely; pick from a list to change station"
+                        else "Keep this station while you browse the globe",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (s.place >= 0) {
+                    OutlinedButton(onClick = { Native.command(Native.CMD_SHOW_PLAYING, 0); Nav.close() }) { Text("Show on globe") }
+                }
+            }
 
             SectionTitleFlat("Sleep timer")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -319,6 +333,12 @@ fun SettingsPage() {
                 Choice("Long", "Slower to start; rides out a poor connection", Prefs.bufferKb == 160) { Prefs.changeBufferKb(160) }
             }
             SectionTitle("Globe")
+            SwitchRow(
+                "Play the place under the ring",
+                if (Prefs.autoPlay) "A place plays once the ring has rested on it"
+                else "Off: tap a dot, or pick a station from the list, to play it",
+                Prefs.autoPlay,
+            ) { Prefs.changeAutoPlay(it) }
             SwitchRow(
                 "Daylight everywhere",
                 "The whole Earth in daylight, instead of the night side and its city lights as they are now",
