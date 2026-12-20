@@ -250,6 +250,12 @@ object Playback {
         }
     }
 
+    /** Shows the notification again (the sleep timer changed). */
+    fun refreshNotification() {
+        if (session == null || !serviceStarted || state == STOPPED) return
+        app.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+    }
+
     /** The playback notification; the service shows it while it runs. */
     fun notification(): Notification {
         val s = session!!
@@ -262,6 +268,16 @@ object Playback {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(state == PLAYING || state == CONNECTING)
             .setCategory(Notification.CATEGORY_TRANSPORT)
+            .apply {
+                // The sleep timer counts down in the notification's header.
+                val end = SleepTimer.endsAt
+                if (end > 0) {
+                    setWhen(System.currentTimeMillis() + (end - android.os.SystemClock.elapsedRealtime()))
+                    setShowWhen(true)
+                    setUsesChronometer(true)
+                    setChronometerCountDown(true)
+                }
+            }
             .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken))
             .build()
     }

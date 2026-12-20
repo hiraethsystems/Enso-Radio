@@ -176,29 +176,59 @@ object Prefs {
     }
 }
 
-/** Stops playing after a while. Main thread. */
+/** Stops playing after a while, fading out over the last FADE_S seconds.
+ *  Main thread. */
 object SleepTimer {
+    private const val FADE_S = 30
     private val handler = Handler(Looper.getMainLooper())
     /** SystemClock.elapsedRealtime() when it stops, or 0 when off. */
     var endsAt by mutableLongStateOf(0L)
         private set
     var minutes by mutableIntStateOf(0)
         private set
+    private var volume = 100
 
-    private val fire = Runnable {
-        endsAt = 0
-        minutes = 0
-        Native.command(Playback.CMD_STOP, 0)
-    }
-
-    fun set(min: Int) {
-        handler.removeCallbacks(fire)
-        minutes = min
-        if (min <= 0) {
-            endsAt = 0
-            return
+    private fun setVolume(v: Int) {
+        if (v != volume) {
+            volume = v
+            Native.command(Native.CMD_VOLUME, v)
         }
-        endsAt = SystemClock.elapsedRealtime() + min * 60_000L
-        handler.postAtTime(fire, SystemClock.uptimeMillis() + min * 60_000L)
     }
+
+    /** Once a second in the last FADE_S seconds; stops at the end. */
+    private val tick: Runnable = object : Runnable {
+        override fun run() {
+            val left = endsAt - SystemClock.elapsedRealtime()
+            if (endsAt == 0L) return
+            if (left <= 0) {
+                endsAt = 0
+                minutes = 0
+                Native.command(Playback.CMD_STOP, 0)
+                // Back to full volume once the stream has stopped.
+                handler.postDelayed({ setVolume(100) }, 1500)
+                Playback.refreshNotification()
+                return
+            }
+            if (left <= FADE_S * 1000L) setVolume(((left * 100) / (FADE_S * 1000L)).toInt().coerceIn(0, 100))
+            handler.postDelayed(this, if (left > FADE_S * 1000L) left - FADE_S * 1000L else 1000L)
+        }
+    }
+
+    fun set(min: Int) = start(min, min * 60_000L)
+
+    /** For headless tests (a debug build's sleep_seconds option). */
+    fun setSeconds(s: Int) = start(0, s * 1000L)
+
+    private fun start(min: Int, ms: Long) {
+        handler.removeCallbacks(tick)
+        minutes = min
+        setVolume(100)
+        endsAt = if (ms <= 0) 0 else SystemClock.elapsedRealtime() + ms
+        if (ms > 0) handler.post(tick)
+        Playback.refreshNotification()
+    }
+
+    /** Minutes left, rounded up; 0 when off. */
+    fun minutesLeft(now: Long = SystemClock.elapsedRealtime()): Int =
+        if (endsAt == 0L) 0 else (((endsAt - now).coerceAtLeast(0) + 59_999) / 60_000).toInt()
 }

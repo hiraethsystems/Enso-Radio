@@ -28,7 +28,8 @@ enum {
     CMD_ONLINE_IMAGERY,    /* arg: 1 download sharper imagery close up, 0 don't */
     CMD_IMAGERY_MB,        /* arg: the most MB of it to keep */
     CMD_IMAGERY_CLEAR,     /* deletes the kept imagery */
-    CMD_NAMES              /* arg: how English names show (NAMES_* in edits.h) */
+    CMD_NAMES,             /* arg: how English names show (NAMES_* in edits.h) */
+    CMD_VOLUME             /* arg: output volume 0-100 (the sleep timer fades out) */
 };
 
 /* What to do with the station given to app_request_reload. */

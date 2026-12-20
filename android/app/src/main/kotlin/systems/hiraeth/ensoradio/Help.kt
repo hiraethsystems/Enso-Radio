@@ -61,6 +61,8 @@ fun HelpPage() {
                     "under the ring won't take over. Tap the pin again to let go.",
                 "Radio keeps playing when you leave the app or lock the phone. Use the notification, the " +
                     "lock screen or Bluetooth controls to pause it or play it again.",
+                "Tap the player bar for the sleep timer: the radio fades out over the last half minute and " +
+                    "stops. The time left shows in the player bar and the notification.",
             )
 
             SectionTitle("Your own stations")

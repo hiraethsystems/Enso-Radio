@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -686,7 +687,7 @@ private fun MiniPlayer() {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    playDetailText(), style = MaterialTheme.typography.bodySmall,
+                    sleepText() + playDetailText(), style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -704,6 +705,20 @@ fun playDetailText(): String = when (UiState.playState) {
     Playback.PAUSED -> "Paused"
     Playback.ERROR -> UiState.playDetail.ifEmpty { "Couldn't play this station" }
     else -> UiState.playDetail.ifEmpty { UiState.playPlace }
+}
+
+/** "Sleep in 23 min" while the sleep timer runs, updated each minute. */
+@Composable
+private fun sleepText(): String {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(SleepTimer.endsAt) {
+        while (SleepTimer.endsAt > 0) {
+            now = android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+    val m = SleepTimer.minutesLeft(now)
+    return if (m > 0) "Sleep in $m min · " else ""
 }
 
 /** The tuned place: name, country, how many stations. */

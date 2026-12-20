@@ -62,6 +62,8 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         GlobeDetail.init(this)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             intent?.getStringExtra("globe_url")?.let { GlobeDetail.overrideBaseUrl(it) }
+            // Test option: the sleep timer in seconds (it fades over the last 30).
+            intent?.getStringExtra("sleep_seconds")?.toIntOrNull()?.let { SleepTimer.setSeconds(it) }
         }
         val info = packageManager.getPackageInfo(packageName, 0)
         AppInfo.version = info.versionName ?: ""

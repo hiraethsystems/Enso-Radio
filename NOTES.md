@@ -3731,3 +3731,20 @@ original, or instead of it.
   you gave a station does find it.
 - **Checked on the emulator:** Kansk's station under the ring and in the
   player bar; Lhasa's six Chinese-named stations in the Here list.
+
+## Build 35 (2026-12-20): sleep timer fades out
+
+The sleep timer was already on Now Playing (15, 30, 60, 90 minutes; I
+suggested it overnight without spotting that). This build improves it:
+
+- **Fades out** over the last 30 seconds (the player's output gain, which
+  had a `player_set_volume` waiting since the Linux port: `CMD_VOLUME`),
+  then stops and puts the volume back.
+- **Time left** in the player bar ("Sleep in 23 min · …") and as a
+  countdown in the notification's header (Android's chronometer).
+- **Checked on the emulator** with a debug-only test option
+  (`-e sleep_seconds N`): volume 99 → 3 % a second apart over 30 s, stop,
+  volume back to 100; the notification carried the countdown; the player
+  bar showed "Sleep in 5 min".
+- **Not checked:** how the fade sounds, and the countdown on the lock
+  screen of a real phone.

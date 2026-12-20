@@ -617,6 +617,10 @@ static void command(int cmd, int arg)
             globeview_show_place(arg, 1);
         }
         break;
+    case CMD_VOLUME:
+        player_set_volume(arg);
+        LOG("command: volume %d", arg);
+        break;
     case CMD_PREBUFFER:
         if (arg >= CONFIG_PREBUFFER_KB_MIN && arg <= CONFIG_PREBUFFER_KB_MAX) {
             prebuffer_bytes = (size_t)arg * 1024;

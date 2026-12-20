@@ -225,7 +225,10 @@ fun NowPlayingPage() {
             }
             if (SleepTimer.endsAt > 0) {
                 val left = ((SleepTimer.endsAt - now) / 1000).coerceAtLeast(0)
-                Text("Stops in ${left / 60}:${"%02d".format(left % 60)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Stops in ${left / 60}:${"%02d".format(left % 60)}, fading out over the last half minute",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             SectionTitleFlat("Station")
