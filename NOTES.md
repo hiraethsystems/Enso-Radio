@@ -3795,3 +3795,18 @@ suggested it overnight without spotting that). This build improves it:
 - **Needs ears:** whether it pumps on speech or quiet classical music, and
   whether −18 dB suits your stations. Not a true loudness measure
   (no K-weighting), which keeps it cheap.
+
+## Build 39 (2026-12-20): more local town names
+
+- Five more towns go by their own names: Qaghiliq (was Kageleke, Yecheng's
+  Uyghur name, also spelt Kargilik), Lopnur (Yuli), Baghrash (Bohu),
+  Koktokay (Fuyun, its Kazakh and Uyghur name) and Dzongka (Zongga,
+  Kyirong's seat). Both builders and the map's names.
+- **Why so few:** most of the towns still listed in Tibet and East Turkestan
+  are Tibetan or Uyghur names already, written in China's official spelling
+  of them (Xoixar, Zhowagoin, Kambaxoi), and a few hundred small Uyghur
+  townships carry only a Chinese transliteration (Bageqi, Kuiya) whose
+  Uyghur spelling I can't be sure of. I only changed names I'm sure of;
+  Aisling, or someone who knows the region, can add more to TOWN_NAMES.
+- No station is in these towns, so the bundled list is unchanged; the
+  map's names file changed in those five lines.

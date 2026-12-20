@@ -271,6 +271,11 @@ TOWN_NAMES = {
     ("CN", "13", "Zepu"): "Poskam", ("CN", "13", "Luntai"): "B\u00fcg\u00fcr",
     ("CN", "13", "Yanqi"): "Qarashahr", ("CN", "13", "Hotan"): "Khotan",
     ("CN", "13", "Kuqa"): "Kucha",
+    # Build 39: Kargilik, Lopnur, Baghrash and Koktokay (Kazakh) are the
+    # towns' own names; Dzongka is Kyirong's seat.
+    ("CN", "13", "Kageleke"): "Qaghiliq", ("CN", "13", "Yuli"): "Lopnur",
+    ("CN", "13", "Bohu"): "Baghrash", ("CN", "13", "Fuyun"): "Koktokay",
+    ("CN", "14", "Zongga"): "Dzongka",
     ("CN", "13", "Jinshanlu"): "", ("CN", "13", "Xincheng"): "", ("CN", "13", "Xininglu"): "",
     ("CN", "13", "Sandaohezi"): "", ("CN", "13", "Baijiantan"): "", ("CN", "13", "Yining"): "",
     ("ID", "36", "Jayapura"): "Port Numbay", ("EH", "", "Laayoune"): "El Aai\u00fan",
