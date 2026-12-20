@@ -1,7 +1,5 @@
-# Ensō Radio 0.9.2 (beta): draft release notes
+# Ensō Radio 0.9.2 (beta): release notes
 
-*Draft for Aisling to check before the release. Written for the GitHub
-release page.*
 
 Ensō Radio for Android catches up with the Linux app and adds a few things
 of its own. Install it over 0.9.1: your station list, favourites and files
@@ -55,5 +53,5 @@ stay.
 
 ## Install
 
-`ensoradio-0.9.2-bNN-release.apk`, Android 13 or later, 64-bit ARM.
-SHA-256: (filled in at release)
+`ensoradio-0.9.2-b41-release.apk`, Android 13 or later, 64-bit ARM.
+SHA-256: `5850fb0a8cf96572eba45e123c51d195b6f1811f5f76626bb3f12709e9e2163b`

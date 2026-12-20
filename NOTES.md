@@ -3861,3 +3861,20 @@ the phone:
 8. **The towns:** Qaghiliq, Lopnur, Baghrash, Koktokay and Dzongka on the
    map with names on.
 9. **How to use and About** read well, and the new Settings rows fit.
+
+## Release 0.9.2 (beta), build 41 (2026-12-20)
+
+- Android catches up with Linux 0.9.3 (P1-P4) and adds editing, Latin
+  spelling, songs heard, the Quick Settings tile, Even volume and the
+  sleep timer's fade (builds 25-40), and places stations by where they
+  actually are (builds 31-32).
+- **The APK:** `ensoradio-0.9.2-b41-release.apk`, 137,193,258 bytes,
+  arm64-v8a only, versionCode 41, signed with the 0.9.0 certificate.
+  - SHA-256 `5850fb0a8cf96572eba45e123c51d195b6f1811f5f76626bb3f12709e9e2163b`.
+  - `zipalign -c -P 16` passes; `libmain.so` has 16 KB LOAD alignment, no
+    build ID and no build paths.
+- **Checked:** build 40 tested on the phone by Aisling; tests as for
+  build 40.
+- README: four screenshots from the F-Droid metadata in place of the one
+  in `docs/`, and brought up to date for 0.9.2.
+- The F-Droid changelog is `changelogs/41.txt`.

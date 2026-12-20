@@ -4,13 +4,22 @@ Ensō Radio is a radio explorer: spin the globe, hold the ring over a place,
 and hear what's on air there. It's a player for internet radio streams, with
 a station list that is yours to keep and edit.
 
-<p align="center"><img src="docs/screenshot-android.png" width="300"
-alt="Ensō Radio on a phone: a satellite view of Ireland and Britain dotted with
-stations, the ring over Dublin playing 8Radio, and the mini player below"></p>
+<p align="center">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="The globe over Ireland and Britain,
+dotted with stations, with the names of nations and towns; the ring is over
+Dublin, which has 66 stations">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Dublin's stations listed under the
+globe, with Here, Browse, Favourites and Recent tabs and a filter box">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Lhasa, Tibet, playing Lam Rim; its
+Chinese-named stations are listed with their Latin spelling">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200" alt="The Edit station page for РадиоКанск,
+with fields for its name, an English name, genre and website, and a button
+to start the English name from the Latin spelling">
+</p>
 
-**0.9.1 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
+**0.9.2 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
 (Android 17) and the Android emulator. Please report problems as GitHub
-issues.
+issues, with the log from `Android/data/systems.hiraeth.ensoradio/files/`.
 
 Ensō Radio started on the PS Vita
 ([hiraethsystems/Enso-Radio-Vita](https://github.com/hiraethsystems/Enso-Radio-Vita),
@@ -45,6 +54,10 @@ are developed and released separately.
   directory, from 22 November 2026. Stations change address and close, so
   keeping your list up to date is up to you. The app never downloads
   anything you didn't ask for.
+- Stations are placed where they actually are. Occupied territory is
+  labelled by the country it belongs to, with its towns by their own names
+  (see Credits for the details), and stations in China, Taiwan and Japan
+  are placed in the towns their names give.
 - Your own stations: add one by its address (menu > Add station by
   address), open M3U, M3U8 and PLS playlists and links with Ensō Radio, or
   drop playlists into the `import` folder. They show under Browse, Unplaced;
@@ -64,9 +77,10 @@ are developed and released separately.
 Download the APK from [Releases](https://github.com/hiraethsystems/Enso-Radio/releases)
 and open it on your phone (Android asks you to allow your browser or file
 manager to install apps). It needs **Android 13 or later** on a 64-bit ARM
-phone or tablet, which is nearly all of them since 2019.
+phone or tablet, which is nearly all of them since 2019. It installs over
+0.9.1 and keeps your files.
 
-The APK is about 120 MB, most of it the globe's imagery. For the sharpest
+The APK is about 137 MB, most of it the globe's imagery and map. For the sharpest
 view when you zoom in close, Settings > Globe > Full detail downloads the
 closest zoom level (254 MB) from this repository's releases. It's only
 downloaded when you ask, checked before it's used, and can be removed again
@@ -83,7 +97,7 @@ Menu > How to use in the app explains each part of it in a few lines.
 
 ## Your files
 
-Your station list (`stations.txt`), favourites and recent stations are in
+Your station list (`stations.txt`), favourites, recent stations and settings are in
 `Android/data/systems.hiraeth.ensoradio/files/` on the phone's storage, where
 a computer can reach them over USB. The app copies its included list there
 the first time it starts and never overwrites it afterwards, so your edits
@@ -120,17 +134,20 @@ first so the folder exists), then uninstall 0.9.0.
 Menu > Download station list builds a new list from Radio Browser. By
 default it takes every station in every format the app plays, HLS included,
 and places the stations Radio Browser has no position for by their region
-or name, or in their country's Country-wide place (a light blue dot). The
+or name, or in their country's Country-wide place (a light blue dot); so
+are stations whose only position is a placeholder that many share, such as
+the middle of their country. The
 whole directory takes about five minutes: Radio Browser is asked for one
 page of 500 stations a second, to go easy on its volunteer-run servers.
 Stations you added to `stations.txt` by hand are only in the backup after
 replacing it; those in `import/` stay, and so do your edits and towns in
-`edits.txt`. Favourites and recent stations stay
-too, as they go by stream address.
+`edits.txt`. Favourites and recent stations stay too, as they go by stream
+address.
 
 ## Not yet
 
-- F-Droid. Releases are here on GitHub for now.
+- F-Droid. The metadata is ready in `fastlane/`, and release builds are
+  reproducible; releases are here on GitHub until it's accepted.
 
 Progress and design decisions are in `NOTES.md`.
 
@@ -154,8 +171,10 @@ cmake -S . -B build-test -DENSO_APP=OFF && cmake --build build-test && ./build-t
 python3 -I tools/test_rb_to_stations.py
 ```
 
-`tests/compare_listtool.sh` checks that the app's list builder
-(`core/rb_build.c`) writes the same list as `tools/rb_to_stations.py`.
+`tools/android_test.sh` cross-builds the same tests with the NDK and runs
+them on the emulator or a phone over adb. `tests/compare_listtool.sh`
+checks that the app's list builder (`core/rb_build.c`) writes the same list
+as `tools/rb_to_stations.py`.
 
 ## Credits and licences
 
@@ -166,7 +185,8 @@ python3 -I tools/test_rb_to_stations.py
   licence), HarfBuzz (MIT), FriBidi (LGPL 2.1), zlib (zlib licence) and
   stb_image (public domain or MIT).
 - The interface uses Jetpack Compose and Material 3 (AndroidX, Apache 2.0),
-  and a few of Google's Material Icons (Apache 2.0).
+  and a few of Google's Material Icons (Apache 2.0). Latin spelling uses
+  the ICU transliterator built into Android.
 - Unicode tables made from the Unicode Character Database (Unicode
   licence).
 - Fonts: Liberation Sans, and Noto Sans, Noto Sans Arabic, Hebrew, Thai,
