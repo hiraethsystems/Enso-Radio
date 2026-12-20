@@ -17,7 +17,7 @@ with fields for its name, an English name, genre and website, and a button
 to start the English name from the Latin spelling">
 </p>
 
-**0.9.2 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
+**0.9.3 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
 (Android 17) and the Android emulator. Please report problems as GitHub
 issues, with the log from `Android/data/systems.hiraeth.ensoradio/files/`.
 
@@ -74,7 +74,7 @@ Download the APK from [Releases](https://github.com/hiraethsystems/Enso-Radio/re
 and open it on your phone (Android asks you to allow your browser or file
 manager to install apps). It needs **Android 13 or later** on a 64-bit ARM
 phone or tablet, which is nearly all of them since 2019. It installs over
-0.9.1 and keeps your files.
+earlier versions and keeps your files.
 
 The APK is about 137 MB, most of it the globe's imagery and map. For the sharpest
 view when you zoom in close, Settings > Globe > Full detail downloads the

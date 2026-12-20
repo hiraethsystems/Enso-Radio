@@ -3906,3 +3906,15 @@ it's made, not an old snapshot. 0.9.2 went out with the 22 November list.
   5,607 places, 0 errors, in 0.5 s.
 - An existing `stations.txt` is never overwritten, so people updating keep
   their list; Download station list or deleting the file gets the new one.
+
+## Release 0.9.3 (beta), build 43 (2026-12-20)
+
+- 0.9.2 with the bundled list from 20 December 2026 (build 42): 67,820
+  stations. Released the same night, as a new release should ship a list
+  from the day it's made.
+- **The APK:** `ensoradio-0.9.3-b43-release.apk`, 138,439,614 bytes,
+  arm64-v8a only, versionCode 43, signed with the 0.9.0 certificate.
+  - SHA-256 `b2e54cc43043ba2795f444866f4a106cace6584754d60288db9ba6466685c4c3`.
+  - `zipalign -c -P 16` passes; `libmain.so` has 16 KB LOAD alignment, no
+    build ID and no build paths.
+- The F-Droid changelog is `changelogs/43.txt`.
