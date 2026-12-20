@@ -86,6 +86,8 @@ fun HelpPage() {
                 "Turn map lines and place names on or off, and choose daylight everywhere instead of the " +
                     "night side with its city lights.",
                 "Turn off \"Play the place under the ring\" if you'd rather tap to play.",
+                "Latin spelling adds a Latin-letter spelling to names in other scripts, such as Радио МИР " +
+                    "(Radio MIR). It's a spelling, not a translation; to translate a name, use Edit.",
                 "Full detail downloads sharper NASA imagery for close zooms (254 MB, once).",
                 "Sharper close-up images downloads satellite pictures of about 10 m a pixel as you zoom in " +
                     "close. It's off until you turn it on: EOX, who provide them, see your IP address and " +

@@ -140,7 +140,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         runOnUiThread {
             UiState.labelPlace = place
             UiState.labelName = name
-            UiState.labelDetail = detail
+            UiState.labelDetail = Latin.decorate(detail)
         }
     }
 
@@ -174,7 +174,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
     @Suppress("unused")
     fun playbackUpdate(state: Int, station: Int, name: String, detail: String, place: String) {
         Playback.update(state, name, detail, place)
-        runOnUiThread { UiState.playback(state, station, name, detail, place) }
+        runOnUiThread { UiState.playback(state, station, Latin.decorate(name), detail, place) }
     }
 
     private val labelFill = Paint(Paint.ANTI_ALIAS_FLAG)

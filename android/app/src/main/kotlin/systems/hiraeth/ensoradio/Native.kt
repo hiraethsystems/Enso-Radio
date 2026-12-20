@@ -151,7 +151,7 @@ object Lib {
 
     fun station(i: Int): StationInfo = stations.get(i) ?: Native.station(i).let {
         StationInfo(
-            i, it[0], it[1], it[2], it[3], it[4], it[5].toIntOrNull() ?: -1, it[6], it[7], it[8].toIntOrNull() ?: 0,
+            i, Latin.decorate(it[0], it.getOrNull(10) ?: ""), it[1], it[2], it[3], it[4], it[5].toIntOrNull() ?: -1, it[6], it[7], it[8].toIntOrNull() ?: 0,
             it.getOrNull(9)?.ifEmpty { null } ?: it[0], it.getOrNull(10) ?: "",
         )
     }.also { stations.put(i, it) }

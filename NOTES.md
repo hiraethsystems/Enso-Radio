@@ -3711,3 +3711,23 @@ original, or instead of it.
   tests: 4,912 checks pass.
 - **Not done:** no translation service (none is allowed without asking);
   build 34's Latin spelling can fill the English name as a start.
+
+## Build 34 (2026-12-20): Latin spelling
+
+- **Settings › Latin spelling** (off by default): names in another script
+  get a Latin spelling after them, "РадиоКанск (RadioKansk)", "拉萨综合广播
+  (la sa zong he guang bo)", in the lists, under the ring, in the player
+  bar and the notification. A station with an English name of its own
+  (build 33) shows that instead.
+- **Edit page:** when the name is in another script and the English name
+  is empty, "Start from the Latin spelling" fills it in, to correct by
+  hand.
+- **How:** Android's own ICU transliterator (`android.icu.text`,
+  "Any-Latin; Latin-ASCII"), part of the platform since Android 7: offline,
+  no new library. It spells, it doesn't translate; Chinese comes out as
+  toneless pinyin syllables, lower case.
+- **Not done:** search doesn't find stations by their Latin spelling (the
+  search is in the native code, which has no ICU). Typing the English name
+  you gave a station does find it.
+- **Checked on the emulator:** Kansk's station under the ring and in the
+  player bar; Lhasa's six Chinese-named stations in the Here list.

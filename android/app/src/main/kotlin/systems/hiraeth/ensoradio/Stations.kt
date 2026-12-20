@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -271,6 +272,10 @@ fun EditStationPage() {
                 label = { Text("English name") }, supportingText = { Text("A translation, shown with the name or instead of it") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (Latin.needs(name) && english.isBlank()) {
+                val l = remember(name) { Latin.of(name) }
+                if (l.isNotEmpty()) TextButton(onClick = { english = l }) { Text("Start from the Latin spelling: $l") }
+            }
             OutlinedTextField(
                 value = genre, onValueChange = { genre = it }, singleLine = true,
                 label = { Text("Genre") }, supportingText = { Text("Several with commas: jazz, soul") },

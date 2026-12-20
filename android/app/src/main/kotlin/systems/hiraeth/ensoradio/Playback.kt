@@ -185,7 +185,7 @@ object Playback {
         val s = session ?: return
         val was = state
         state = newState
-        station = newStation
+        station = Latin.decorate(newStation)
         detail = newDetail
         place = newPlace
         Log.i(TAG, "playback: state $was -> $newState, '$newStation'")

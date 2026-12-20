@@ -334,6 +334,12 @@ fun SettingsPage() {
                 Choice("English only", null, Prefs.names == Native.NAMES_ENGLISH) { Prefs.changeNames(Native.NAMES_ENGLISH) }
                 Choice("Original only", null, Prefs.names == Native.NAMES_ORIGINAL) { Prefs.changeNames(Native.NAMES_ORIGINAL) }
             }
+            SwitchRow(
+                "Latin spelling",
+                if (Prefs.latin) "Names in other scripts are also spelt in Latin letters: Радио МИР (Radio MIR)"
+                else "Show names in other scripts as they are",
+                Prefs.latin,
+            ) { Prefs.changeLatin(it) }
             SectionTitle("Buffer before playing")
             Column(Modifier.selectableGroup()) {
                 Choice("Short", "Starts quickest; more likely to break up on a weak signal", Prefs.bufferKb == 32) { Prefs.changeBufferKb(32) }
@@ -546,6 +552,7 @@ fun AboutPage() {
                 "Your own stations: add one by address, open M3U and PLS playlists, give stations a town, " +
                     "and download a fresh list from Radio Browser when you choose",
                 "Edit any station: its name, an English translation, its genre, website and town",
+                "Names in other scripts spelt in Latin letters too, if you like",
             ).forEach {
                 Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
             }

@@ -95,6 +95,9 @@ object Prefs {
     /** How a station with an English name (edits.txt) shows: Native.NAMES_*. */
     var names by mutableIntStateOf(Native.NAMES_BOTH)
         private set
+    /** Names in other scripts also spelt in Latin letters. */
+    var latin by mutableStateOf(false)
+        private set
     /** The most MB of sharper imagery to keep. */
     var imageryMb by mutableIntStateOf(1024)
         private set
@@ -113,6 +116,15 @@ object Prefs {
         sharperSeen = sp.getBoolean("sharper_seen", false)
         imageryMb = sp.getInt("imagery_mb", 1024)
         names = sp.getInt("names", Native.NAMES_BOTH)
+        latin = sp.getBoolean("latin", false)
+    }
+
+    fun changeLatin(v: Boolean) {
+        latin = v
+        sp.edit().putBoolean("latin", v).apply()
+        Lib.clear()
+        UiState.libVersion++
+        UiState.listsVersion++
     }
 
     fun changeNames(v: Int) {
