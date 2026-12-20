@@ -617,6 +617,11 @@ static void command(int cmd, int arg)
             globeview_show_place(arg, 1);
         }
         break;
+    case CMD_EVEN_VOLUME:
+        player_set_even_volume(arg);
+        config_set_int(&cfg, "player", "even_volume", arg != 0);
+        LOG("command: even volume %s", arg ? "on" : "off");
+        break;
     case CMD_VOLUME:
         player_set_volume(arg);
         LOG("command: volume %d", arg);
@@ -975,6 +980,7 @@ int main(int argc, char *argv[])
 
     load_config();
     name_mode = config_get_int(&cfg, "stations", "names", NAMES_BOTH, NAMES_ORIGINAL, NAMES_ENGLISH);
+    player_set_even_volume(config_get_int(&cfg, "player", "even_volume", 0, 0, 1));
     prebuffer_bytes = (size_t)config_get_int(&cfg, "player", "prebuffer_kb",
                                              CONFIG_PREBUFFER_KB_DEFAULT, CONFIG_PREBUFFER_KB_MIN,
                                              CONFIG_PREBUFFER_KB_MAX) * 1024;

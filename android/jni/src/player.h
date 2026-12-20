@@ -67,6 +67,10 @@ void player_set_prebuffer(size_t prebuffer);
 /* Output volume, 0 to 100 (the system volume still applies on top). Kept
  * across streams. */
 void player_set_volume(int pct);
+
+/* Even volume: brings quiet and loud stations towards the same loudness
+ * (leveller.c). Any thread. */
+void player_set_even_volume(int on);
 void player_update(void);
 void player_get_status(player_status *out);
 

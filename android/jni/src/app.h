@@ -29,7 +29,8 @@ enum {
     CMD_IMAGERY_MB,        /* arg: the most MB of it to keep */
     CMD_IMAGERY_CLEAR,     /* deletes the kept imagery */
     CMD_NAMES,             /* arg: how English names show (NAMES_* in edits.h) */
-    CMD_VOLUME             /* arg: output volume 0-100 (the sleep timer fades out) */
+    CMD_VOLUME,            /* arg: output volume 0-100 (the sleep timer fades out) */
+    CMD_EVEN_VOLUME        /* arg: 1 even out loud and quiet stations, 0 as broadcast */
 };
 
 /* What to do with the station given to app_request_reload. */

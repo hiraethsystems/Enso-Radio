@@ -95,6 +95,9 @@ object Prefs {
     /** How a station with an English name (edits.txt) shows: Native.NAMES_*. */
     var names by mutableIntStateOf(Native.NAMES_BOTH)
         private set
+    /** Loud and quiet stations brought towards the same loudness. */
+    var evenVolume by mutableStateOf(false)
+        private set
     /** Names in other scripts also spelt in Latin letters. */
     var latin by mutableStateOf(false)
         private set
@@ -117,6 +120,13 @@ object Prefs {
         imageryMb = sp.getInt("imagery_mb", 1024)
         names = sp.getInt("names", Native.NAMES_BOTH)
         latin = sp.getBoolean("latin", false)
+        evenVolume = sp.getBoolean("even_volume", false)
+    }
+
+    fun changeEvenVolume(v: Boolean) {
+        evenVolume = v
+        sp.edit().putBoolean("even_volume", v).apply()
+        Native.command(Native.CMD_EVEN_VOLUME, if (v) 1 else 0)
     }
 
     fun changeLatin(v: Boolean) {

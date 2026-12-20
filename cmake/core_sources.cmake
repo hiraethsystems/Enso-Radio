@@ -16,6 +16,7 @@ set(CORE_SOURCES
     ${ENSO_CORE_ROOT}/core/config.c
     ${ENSO_CORE_ROOT}/core/controls.c
     ${ENSO_CORE_ROOT}/core/edits.c
+    ${ENSO_CORE_ROOT}/core/leveller.c
     ${ENSO_CORE_ROOT}/core/globe.c
     ${ENSO_CORE_ROOT}/core/hls.c
     ${ENSO_CORE_ROOT}/core/icy.c

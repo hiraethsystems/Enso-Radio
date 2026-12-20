@@ -28,6 +28,7 @@ object Native {
     const val CMD_IMAGERY_CLEAR = 24
     const val CMD_NAMES = 25
     const val CMD_VOLUME = 26
+    const val CMD_EVEN_VOLUME = 27
 
     const val NAMES_ORIGINAL = 0
     const val NAMES_BOTH = 1

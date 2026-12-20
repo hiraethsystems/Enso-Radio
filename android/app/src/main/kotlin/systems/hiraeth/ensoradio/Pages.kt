@@ -343,6 +343,13 @@ fun SettingsPage() {
                 else "Show names in other scripts as they are",
                 Prefs.latin,
             ) { Prefs.changeLatin(it) }
+            SectionTitle("Sound")
+            SwitchRow(
+                "Even volume",
+                if (Prefs.evenVolume) "Quiet stations are brought up and loud ones down, over a few seconds"
+                else "Each station as loud as it's broadcast",
+                Prefs.evenVolume,
+            ) { Prefs.changeEvenVolume(it) }
             SectionTitle("Buffer before playing")
             Column(Modifier.selectableGroup()) {
                 Choice("Short", "Starts quickest; more likely to break up on a weak signal", Prefs.bufferKb == 32) { Prefs.changeBufferKb(32) }
@@ -558,6 +565,7 @@ fun AboutPage() {
                 "Names in other scripts spelt in Latin letters too, if you like",
                 "Songs heard: the titles stations sent while you listened, to copy or share",
                 "A Quick Settings tile to pause and play from anywhere",
+                "Even volume, so quiet and loud stations sound about as loud as each other",
             ).forEach {
                 Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
             }

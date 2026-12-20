@@ -3777,3 +3777,21 @@ suggested it overnight without spotting that). This build improves it:
   state. The emulator's `click-tile` only delivers taps while the panel is
   open, so taps sent with it closed arrived late.
 - **Not checked:** how it looks in One UI's Quick Settings on the S25.
+
+## Build 38 (2026-12-20): Even volume
+
+- **Settings › Sound › Even volume** (off by default): brings quiet
+  stations up and loud ones down towards the same loudness.
+- **How** (`core/leveller.c`, unit-tested, applied in the player just
+  before SDL): measures the average level over about 3 s, ignoring silence
+  (below −50 dBFS, so pauses aren't boosted); moves the gain towards
+  −18 dBFS RMS, rising slowly (6 s) and falling faster (1.5 s), within
+  ±12 dB; and caps the gain so no peak goes past −0.2 dBFS, so it never
+  clips. Each station starts at 0 dB and is measured afresh. The log shows
+  the gain every half minute or so ("player: even volume +0.9 dB").
+- **Checked:** tests with test tones (−29 dB and −6 dB RMS both end within
+  1.5 dB of the target; the +12 dB limit; silence; no clipping). On the
+  emulator a music station ran between −0.5 and +2.6 dB.
+- **Needs ears:** whether it pumps on speech or quiet classical music, and
+  whether −18 dB suits your stations. Not a true loudness measure
+  (no K-weighting), which keeps it cheap.

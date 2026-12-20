@@ -1,3 +1,4 @@
+#include "leveller.h"
 #include "player.h"
 
 #include <stdarg.h>
@@ -987,12 +988,18 @@ static struct {
     long out_rate;
     size_t filled; /* frames in `grain` */
     int applied_volume;
+    unsigned lv_blocks;
     int failed;
     uint64_t busy_since; /* decoding (not waiting) since then */
 } D;
 
 /* Output volume in percent, set by the UI thread (sleep timer fade). */
 static SDL_AtomicInt volume_pct = {100};
+/* Even volume (leveller.c): on or off, set by the UI thread; the state is
+ * the decode thread's. */
+static SDL_AtomicInt even_volume = {0};
+static leveller LV;
+static int lv_was_on;
 
 /* One stream to the default device for the whole session. SDL converts
  * from the station's rate, so a rate change only changes the input side. */
@@ -1038,6 +1045,16 @@ static int output_grain(size_t frames)
         D.applied_volume = v;
         SDL_SetAudioStreamGain(D.as, v / 100.0f);
     }
+    if (SDL_GetAtomicInt(&even_volume)) {
+        if (!lv_was_on)
+            leveller_reset(&LV);
+        lv_was_on = 1;
+        leveller_process(&LV, grain, frames, D.out_rate);
+        /* Now and then in the log, for checking how it behaves. */
+        if (++D.lv_blocks % 600 == 0)
+            LOG("player: even volume %+.1f dB", leveller_gain_db(&LV));
+    } else
+        lv_was_on = 0;
     return SDL_PutAudioStreamData(D.as, grain, (int)(frames * 4));
 }
 
@@ -1175,6 +1192,7 @@ static int SDLCALL dec_thread(void *argp)
 
     memset(&D, 0, sizeof(D));
     D.applied_volume = -1;
+    leveller_reset(&LV); /* each station is measured afresh */
     D.busy_since = SDL_GetTicksNS();
 
     /* The first bytes decide the decoder (the prebuffer is larger). */
@@ -1325,6 +1343,11 @@ void player_set_prebuffer(size_t prebuffer)
     apply_prebuffer();
     SDL_BroadcastCondition(P.data_cond);
     unlock();
+}
+
+void player_set_even_volume(int on)
+{
+    SDL_SetAtomicInt(&even_volume, on != 0);
 }
 
 void player_set_volume(int pct)
