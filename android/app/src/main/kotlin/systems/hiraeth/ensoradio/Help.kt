@@ -61,6 +61,8 @@ fun HelpPage() {
                     "under the ring won't take over. Tap the pin again to let go.",
                 "Radio keeps playing when you leave the app or lock the phone. Use the notification, the " +
                     "lock screen or Bluetooth controls to pause it or play it again.",
+                "Add the Ensō Radio tile to your Quick Settings (pull down twice, then the pencil) to pause " +
+                    "and play from anywhere.",
                 "⋮ › Songs heard lists the songs you've listened to, when stations send their titles. Tap " +
                     "one to copy it, or touch and hold to share it. They're kept in history.txt.",
                 "Tap the player bar for the sleep timer: the radio fades out over the last half minute and " +

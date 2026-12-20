@@ -3763,3 +3763,17 @@ suggested it overnight without spotting that). This build improves it:
   history.txt and the page showed it.
 - **Uncertain:** some stations send adverts or programme names as titles;
   those go in the list too.
+
+## Build 37 (2026-12-20): Quick Settings tile
+
+- **The Ensō Radio tile** (Android's `TileService`, no library): shows the
+  station, lit while playing; tap to pause or play again. With nothing to
+  play (the app closed, or nothing played yet) it opens the app. Added from
+  the Quick Settings editor (pull down twice, the pencil).
+- Playback asks Android to refresh the tile whenever its state changes.
+- **Checked on the emulator** (`cmd statusbar add-tile` / `click-tile`):
+  with the app closed the tile opened it; with a station playing it paused,
+  and played again; the tile showed "РадиоКанск (RadioKansk)" and the lit
+  state. The emulator's `click-tile` only delivers taps while the panel is
+  open, so taps sent with it closed arrived late.
+- **Not checked:** how it looks in One UI's Quick Settings on the S25.

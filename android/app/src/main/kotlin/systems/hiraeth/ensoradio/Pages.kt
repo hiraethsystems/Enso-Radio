@@ -557,6 +557,7 @@ fun AboutPage() {
                 "Edit any station: its name, an English translation, its genre, website and town",
                 "Names in other scripts spelt in Latin letters too, if you like",
                 "Songs heard: the titles stations sent while you listened, to copy or share",
+                "A Quick Settings tile to pause and play from anywhere",
             ).forEach {
                 Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
             }

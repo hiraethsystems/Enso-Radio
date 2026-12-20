@@ -166,6 +166,9 @@ object Playback {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    /** From the Quick Settings tile. */
+    fun tileCommand(cmd: Int) = command(cmd)
+
     private fun command(cmd: Int) {
         Log.i(TAG, "playback: command $cmd")
         try {
@@ -188,6 +191,7 @@ object Playback {
         station = Latin.decorate(newStation)
         detail = newDetail
         if (newState == PLAYING && newDetail.isNotEmpty()) History.heard(newStation, newDetail)
+        if (newState != was) RadioTile.refresh(app)
         place = newPlace
         Log.i(TAG, "playback: state $was -> $newState, '$newStation'")
 
