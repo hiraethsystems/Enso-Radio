@@ -32,10 +32,14 @@ are developed and released separately.
 - Pin the station playing to keep it while you browse the globe, jump to a
   random place, and fly back to the station playing.
 - Plays MP3, AAC and HE-AAC, Ogg Vorbis, Opus and FLAC, and HLS streams.
-  Shows the song playing when the station sends it.
+  Shows the song playing when the station sends it, and keeps a list of the
+  songs you've heard (menu > Songs heard) to copy or share.
 - Keeps playing in the background and with the screen off, with controls in
   the notification, on the lock screen, and on headphones and Bluetooth.
-  Pauses for phone calls. A sleep timer is in Now Playing.
+  Pauses for phone calls. A Quick Settings tile pauses and plays from
+  anywhere. The sleep timer in Now Playing fades the radio out.
+- Even volume (Settings, off at first) brings quiet stations up and loud
+  ones down.
 - About 51,000 stations included: a snapshot of
   [Radio Browser](https://www.radio-browser.info), a community station
   directory, from 22 November 2026. Stations change address and close, so
@@ -45,6 +49,10 @@ are developed and released separately.
   address), open M3U, M3U8 and PLS playlists and links with Ensō Radio, or
   drop playlists into the `import` folder. They show under Browse, Unplaced;
   touch and hold one to give it a town and put it on the globe.
+- Edit any station (touch and hold it): its name, genre, website and town,
+  and an English name shown beside the original or instead of it. Edits are
+  kept in `edits.txt`, so a new station list doesn't lose them. Settings can
+  also spell names in other scripts in Latin letters too.
 - Download station list (menu): a fresh list from today's Radio Browser,
   made the same way as the included one, with your choice of formats,
   countries, tag, bitrate and size. Nothing changes until you choose

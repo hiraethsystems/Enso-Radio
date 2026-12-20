@@ -1,0 +1,7 @@
+- Edit any station: name, English name, genre, website, town. Kept in edits.txt, so a new list keeps them
+- Latin spelling for names in other scripts
+- Songs heard, a Quick Settings tile, Even volume, a sleep timer that fades out
+- Map lines and place names; sharper close-up images (optional)
+- Hold, Back to playing, Random place, Auto-play, a station filter
+- Your own stations: Unplaced, Add by address, Open with, Download station list
+- Occupied territory labelled by the country it belongs to

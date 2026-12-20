@@ -3810,3 +3810,54 @@ suggested it overnight without spotting that). This build improves it:
   Aisling, or someone who knows the region, can add more to TOWN_NAMES.
 - No station is in these towns, so the bundled list is unchanged; the
   map's names file changed in those five lines.
+
+## Build 40 (2026-12-20): release candidate for 0.9.2
+
+Release prep, overnight. `android/VERSION` stays 0.9.1 until Aisling
+decides the release; the release commit bumps it (and BUILD) as for 0.9.1.
+
+- **F-Droid metadata** in `fastlane/metadata/android/en-US/`: title, short
+  and full description (with what the app connects to and when), a
+  changelog (`changelogs/40.txt`, 500 characters, F-Droid's limit; rename it
+  to the release's versionCode), the 512-pixel icon from
+  `art/icon-source.jpg`, and four screenshots from the emulator (Ireland,
+  Dublin's stations, Lhasa with Latin spelling, the Edit page). 5.4 MB.
+- **Draft release notes:** `docs/release-notes-0.9.2.md`, for Aisling to
+  check.
+- **README:** the features of builds 33-38 and `edits.txt` and
+  `history.txt`.
+- **Reproducible:** two release builds from `gradlew clean` give APKs whose
+  contents, central directory and every byte outside the signing block are
+  identical; only the v2 signature differs, as each signing differs. So
+  F-Droid can rebuild the app and attach Aisling's signature.
+- **Release APK** `ensoradio-0.9.1-b40-release.apk`: 137,193,254 bytes,
+  `zipalign -c -P 16` passes, both native libraries have 16 KB LOAD
+  alignment, `libmain.so` has no build ID and no build paths
+  (`libandroidx.graphics.path.so` is AndroidX's prebuilt, as before).
+- **Tests:** core 4,919 checks on the PC and, cross-built with the NDK, on
+  the emulator; the list tool's 32 tests; C and Python builders the same in
+  all 8 configurations.
+
+### For the phone (Aisling), builds 33-40
+
+Already checked on the emulator: each feature below works there. What needs
+the phone:
+
+1. **Edit station:** touch and hold a station › Edit: give it an English
+   name, save; then Settings › Station names: Both, English only, Original
+   only. Change town on a placed station. Undo my changes.
+2. **edits.txt over USB:** look at it on a computer; it should read sensibly.
+   Then Download station list and Replace: your edits should still be there.
+3. **Latin spelling:** turn it on and look at a Russian, Greek, Arabic or
+   Chinese place (Lhasa has six).
+4. **Sleep timer:** 15 minutes, and listen to the last half minute fade.
+   Check the countdown in the notification and on the lock screen.
+5. **Songs heard:** listen for a while, then ⋮ › Songs heard; copy and
+   share one.
+6. **Quick Settings tile:** add it (pull down twice, pencil) and pause and
+   play from it, with the app open and closed.
+7. **Even volume:** turn it on and go between a quiet and a loud station;
+   listen for pumping on speech and quiet music.
+8. **The towns:** Qaghiliq, Lopnur, Baghrash, Koktokay and Dzongka on the
+   map with names on.
+9. **How to use and About** read well, and the new Settings rows fit.
