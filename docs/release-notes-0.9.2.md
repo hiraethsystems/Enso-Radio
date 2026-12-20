@@ -37,17 +37,11 @@ stay.
 
 ## Station list
 
-- Places follow where stations actually are: occupied territory is labelled
-  by the country it belongs to (Crimea and occupied eastern Ukraine as
-  Ukraine; the Occupied West Bank and Gaza; the Golan as Syria; Abkhazia
-  and South Ossetia as Georgia; Transnistria as Moldova; Northern Cyprus as
-  Cyprus), Tibet, East Turkestan, West Papua and Western Sahara by name,
-  and towns there by their own names, not their occupier's.
 - Chinese, Japanese and Taiwanese stations are placed in their towns.
 - Download station list no longer piles stations at a country's middle when
   Radio Browser gives them a placeholder position.
 - The included list is the same 22 November 2026 Radio Browser snapshot,
-  placed again with these rules. Your own `stations.txt` is never
+  placed again. Your own `stations.txt` is never
   overwritten: use Download station list, or delete the file, to get the
   new placing.
 
