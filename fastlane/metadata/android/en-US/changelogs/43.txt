@@ -1,0 +1,2 @@
+- The included station list is now from 20 December 2026: about 68,000 stations from Radio Browser, up from 51,000
+- Your own stations.txt is never replaced: use Download station list, or delete the file, to get the new list

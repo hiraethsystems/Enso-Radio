@@ -17,7 +17,7 @@ with fields for its name, an English name, genre and website, and a button
 to start the English name from the Latin spelling">
 </p>
 
-**0.9.2 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
+**0.9.3 is a beta.** So far it has been tested on a Samsung Galaxy S25 Ultra
 (Android 17) and the Android emulator. Please report problems as GitHub
 issues, with the log from `Android/data/systems.hiraeth.ensoradio/files/`.
 
@@ -49,9 +49,9 @@ are developed and released separately.
   anywhere. The sleep timer in Now Playing fades the radio out.
 - Even volume (Settings, off at first) brings quiet stations up and loud
   ones down.
-- About 51,000 stations included: a snapshot of
+- About 68,000 stations included: a snapshot of
   [Radio Browser](https://www.radio-browser.info), a community station
-  directory, from 22 November 2026. Stations change address and close, so
+  directory, from 20 December 2026. Stations change address and close, so
   keeping your list up to date is up to you. The app never downloads
   anything you didn't ask for.
 - Your own stations: add one by its address (menu > Add station by
@@ -74,7 +74,7 @@ Download the APK from [Releases](https://github.com/hiraethsystems/Enso-Radio/re
 and open it on your phone (Android asks you to allow your browser or file
 manager to install apps). It needs **Android 13 or later** on a 64-bit ARM
 phone or tablet, which is nearly all of them since 2019. It installs over
-0.9.1 and keeps your files.
+earlier versions and keeps your files.
 
 The APK is about 137 MB, most of it the globe's imagery and map. For the sharpest
 view when you zoom in close, Settings > Globe > Full detail downloads the
