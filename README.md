@@ -49,9 +49,9 @@ are developed and released separately.
   anywhere. The sleep timer in Now Playing fades the radio out.
 - Even volume (Settings, off at first) brings quiet stations up and loud
   ones down.
-- About 51,000 stations included: a snapshot of
+- About 68,000 stations included: a snapshot of
   [Radio Browser](https://www.radio-browser.info), a community station
-  directory, from 22 November 2026. Stations change address and close, so
+  directory, from 20 December 2026. Stations change address and close, so
   keeping your list up to date is up to you. The app never downloads
   anything you didn't ask for.
 - Your own stations: add one by its address (menu > Add station by

@@ -3878,3 +3878,31 @@ the phone:
 - README: four screenshots from the F-Droid metadata in place of the one
   in `docs/`, and brought up to date for 0.9.2.
 - The F-Droid changelog is `changelogs/41.txt`.
+
+## Build 42 (2026-12-20): the bundled list from today's Radio Browser
+
+**Decision (Aisling, 2026-12-20):** a new release ships a list from the day
+it's made, not an old snapshot. 0.9.2 went out with the 22 November list.
+
+- Snapshot taken from Radio Browser at 02:17 UTC on 2026-12-20 (69,697
+  stations, all of them, with and without coordinates), kept as
+  `third_party/rb/rb_raw_2026-12-20.json` beside the November files.
+- `python3 -I tools/rb_to_stations.py --from-raw third_party/rb/rb_raw_2026-12-20.json
+  --geonames third_party/geodata/cities1000.zip --borders
+  third_party/geodata/ne_50m_admin_0_countries.geojson --admin1
+  third_party/geodata/admin1CodesASCII.txt --without-coords --codecs all
+  --hls --max 100000 --max-mb 32 --bundle "for Android 0.9.3"`: 67,820
+  stations, 17.3 MB (51,378 and 13.2 MB before). The header says 0.9.3,
+  the next release, assuming that's what Aisling decides.
+- Against November: 48,187 streams the same, 3,191 gone, 19,633 new.
+  37 % are in a Country-wide place (41 % before); 67 have no place name.
+  Donetsk, Simferopol, Lhasa, the Occupied West Bank, Gaza, East
+  Turkestan and Tskhinvali checked by hand.
+- The C and Python builders were last compared on this snapshot at build
+  32 (all 8 the same); since then only build 39's five town names changed,
+  compared on the November data.
+- README and F-Droid text: about 68,000 stations, 20 December 2026.
+- Emulator: a fresh install copies the new list and loads 67,820 stations,
+  5,607 places, 0 errors, in 0.5 s.
+- An existing `stations.txt` is never overwritten, so people updating keep
+  their list; Download station list or deleting the file gets the new one.

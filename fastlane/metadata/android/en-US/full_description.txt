@@ -7,7 +7,7 @@ Ensō Radio is a radio explorer: spin the globe, hold the ring over a place, and
 <li>Pin the station playing while you look around, jump to a random place, and fly back to the station playing.</li>
 <li>Plays MP3, AAC and HE-AAC, Ogg Vorbis, Opus, FLAC and HLS streams, in the background with controls in the notification, on the lock screen and on Bluetooth. A Quick Settings tile, a sleep timer that fades out, and Even volume for quiet and loud stations.</li>
 <li>Songs heard: the titles stations send, to copy or share.</li>
-<li>About 51,000 stations included: a dated snapshot of the Radio Browser community directory. Stations change and close, so keeping your list up to date is up to you.</li>
+<li>About 68,000 stations included: a dated snapshot of the Radio Browser community directory. Stations change and close, so keeping your list up to date is up to you.</li>
 <li>Your own stations: add one by address, open M3U and PLS playlists, give stations a town, and edit any station's name, genre, website and town, with English names shown beside the original if you like.</li>
 <li>Download station list builds a fresh list from Radio Browser, only when you ask.</li>
 </ul>
