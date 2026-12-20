@@ -527,6 +527,27 @@ fun AboutPage() {
                     "yours to keep and edit.",
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(12.dp))
+            listOf(
+                "A globe of real satellite imagery, with day and night as they are now and the city lights " +
+                    "at night, or daylight everywhere",
+                "Map lines and the names of countries and towns, more as you zoom in",
+                "Sharper NASA imagery for close zooms, and optional satellite pictures of about 10 m a pixel",
+                "Search, Browse by country and genre, Favourites and Recent",
+                "Hold a station while you explore, jump to a random place, and find your way back",
+                "MP3, AAC, Ogg Vorbis, Opus, FLAC and HLS streams, playing in the background with lock " +
+                    "screen and Bluetooth controls",
+                "Your own stations: add one by address, open M3U and PLS playlists, give stations a town, " +
+                    "and download a fresh list from Radio Browser when you choose",
+            ).forEach {
+                Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                "⋮ › How to use explains each of these.",
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(16.dp))
             Text("Made by $AUTHOR", style = MaterialTheme.typography.bodyLarge)
             Text(

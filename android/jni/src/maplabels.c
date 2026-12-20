@@ -325,7 +325,7 @@ void maplabels_draw(const earth_camera *cam, int px_w, int px_h, float density, 
      * disc would be squashed together. */
     float cos_max = (float)(EARTH_R / (EARTH_R + cam->alt)), pad = PAD_DP * density;
     double zoom;
-    int i, k, n = 0, n_used = 0, upto, hi, skip_name, budget = NEW_PER_FRAME;
+    int k, n = 0, n_used = 0, upto, hi, skip_name, budget = NEW_PER_FRAME;
 
     if (!st.v || !prog || px_w < 1 || px_h < 1)
         return;

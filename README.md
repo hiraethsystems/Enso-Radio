@@ -71,6 +71,8 @@ your phone's IP address and which areas you look at. The images are kept in
 the app's cache, up to 1 GB by default (Settings changes it, and Delete
 images empties it), so places you've seen stay sharp offline while it's on.
 
+Menu > How to use in the app explains each part of it in a few lines.
+
 ## Your files
 
 Your station list (`stations.txt`), favourites and recent stations are in

@@ -3536,12 +3536,34 @@ emptied it (100 files). No compiler warnings; core tests 4871 checks, 0
 failures.
 
 **Known:**
-- A faint brightness step can show along some tile edges (seen at 5.625° W
-  near Penzance): the colour matching averages each side within its own tile,
-  and where the averages differ (a coast in one block and not the next) the
-  two sides get slightly different gains. Linux has the same. A fix would
-  sample the averages across tile edges; worth doing for both.
+- A faint brightness step along some tile edges (seen at 5.625° W near
+  Penzance): fixed in build 30, below. Linux still has it.
 - Patches of haze and cloud, and muddy coastal water, are in the source.
 - Not tried on the emulator: without Full detail (downloads then start at
   level 6), landscape placement of the credit, and a lost GL context with
   downloaded tiles shown.
+
+## Build 30 (2026-12-20): seam fix, About, How to use
+
+Owner's tests of builds 27-29 passed. Then:
+
+- **Seam along tile edges fixed.** The colour matching took its 10 km
+  averages from each tile's own mipmaps, so at a tile edge each side averaged
+  only its own pixels and the two sides could get different gains: a visible
+  step in brightness. Now every day tile keeps a 32 x 32 grid of block
+  averages on the CPU (made when it is decoded, opaque pixels only, 3 KB a
+  tile), and `field()` reads the average at any point by interpolating
+  between the four nearest blocks, from whichever tiles they are in. Each
+  downloaded tile gets a 5 x 5 lattice of these (pack's and EOX's), which the
+  vertex shader interpolates; neighbours compute the same values along their
+  shared edge, so the matching is continuous. A neighbour not loaded yet is
+  asked for and left out meanwhile. Checked at the Penzance view: the step on
+  the land is gone. What can still show is a faint edge in the sea where EOX
+  has a picture for one part of a tile and none for the next (the pack's sea
+  shows through the gap); that's in the source's coverage. **Linux:** the
+  same fix applies to `linux/earth.c`.
+- **About** now lists what the app does, and points to How to use.
+- **How to use** (⋮ › How to use, `Help.kt`): short plain instructions for
+  the globe, finding stations, playing (pin, background controls), your own
+  stations and Settings. Keep it in step when features change.
+- Removed an unused variable warning in `maplabels.c`.

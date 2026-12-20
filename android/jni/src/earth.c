@@ -301,6 +301,7 @@ typedef struct {
     uint64_t since; /* when it became ready (downloaded ones fade in) */
     uint64_t retry; /* failed: when to ask again */
     int blank;      /* downloaded, and the server has no picture of any of it */
+    unsigned char *avg; /* day tiles: AVG_N x AVG_N block averages, RGB (see make_avg) */
 } slot;
 
 typedef struct {
@@ -308,6 +309,7 @@ typedef struct {
     int w, h, comp; /* comp 4: a downloaded tile with holes, see compose() */
     int blank;
     unsigned char *px;
+    unsigned char *avg;
 } decoded;
 
 static int have_aniso; /* GL_EXT_texture_filter_anisotropic */
@@ -329,14 +331,50 @@ static SDL_Thread *workers[WORKERS];
 static int quitting;
 static int online; /* day tiles past the packs' levels are downloaded */
 
-static void finished(uint32_t key, unsigned char *px, int w, int h, int comp, int blank)
+/* Each day tile's picture averaged in AVG_N x AVG_N blocks, for matching
+ * the downloaded imagery's colours to the pack's. At the packs' deepest
+ * level (6 with Full detail) a block is about 10 km. Only opaque pixels
+ * count; a block with none is black. Kept on the CPU so the matching can
+ * read across tile edges (field()). malloc'd, or NULL. */
+#define AVG_N 32
+static unsigned char *make_avg(const unsigned char *px, int comp, int w, int h)
+{
+    unsigned char *a;
+    int bx, by, x, y, cw = w / AVG_N, ch = h / AVG_N;
+    if (!px || cw < 1 || ch < 1 || !(a = malloc(AVG_N * AVG_N * 3)))
+        return NULL;
+    for (by = 0; by < AVG_N; by++)
+        for (bx = 0; bx < AVG_N; bx++) {
+            unsigned long sum[3] = { 0, 0, 0 }, n = 0;
+            unsigned char *o = a + (by * AVG_N + bx) * 3;
+            for (y = by * ch; y < (by + 1) * ch; y++) {
+                const unsigned char *p = px + ((size_t)y * w + (size_t)bx * cw) * comp;
+                for (x = 0; x < cw; x++, p += comp) {
+                    if (comp == 4 && p[3] == 0)
+                        continue;
+                    sum[0] += p[0];
+                    sum[1] += p[1];
+                    sum[2] += p[2];
+                    n++;
+                }
+            }
+            o[0] = n ? (unsigned char)(sum[0] / n) : 0;
+            o[1] = n ? (unsigned char)(sum[1] / n) : 0;
+            o[2] = n ? (unsigned char)(sum[2] / n) : 0;
+        }
+    return a;
+}
+
+static void finished(uint32_t key, unsigned char *px, int w, int h, int comp, int blank,
+                     unsigned char *avg)
 {
     SDL_LockMutex(qlock);
     if (n_done < DONE_MAX) {
-        decoded d = { key, w, h, comp, blank, px };
+        decoded d = { key, w, h, comp, blank, px, avg };
         done[n_done++] = d; /* px NULL: nothing to draw */
     } else {
         stbi_image_free(px);
+        free(avg);
     }
     SDL_UnlockMutex(qlock);
 }
@@ -352,7 +390,7 @@ static int compose(uint32_t key, const webtile *t)
     for (i = 0; i < WEBTILE_PARTS; i++)
         n += t->size[i] != 0;
     if (!n) {
-        finished(key, NULL, 0, 0, 0, 1);
+        finished(key, NULL, 0, 0, 0, 1, NULL);
         return 1;
     }
     comp = n == WEBTILE_PARTS ? 3 : 4;
@@ -383,7 +421,7 @@ static int compose(uint32_t key, const webtile *t)
         }
         stbi_image_free(px);
     }
-    finished(key, out, TILE_PX, TILE_PX, comp, 0);
+    finished(key, out, TILE_PX, TILE_PX, comp, 0, make_avg(out, comp, TILE_PX, TILE_PX));
     return 1;
 }
 
@@ -394,7 +432,7 @@ static void downloaded(int level, int x, int y, const webtile *t)
     if (!t || !compose(key, t)) {
         if (t)
             tilenet_forget(level, x, y);
-        finished(key, NULL, 0, 0, 0, 0);
+        finished(key, NULL, 0, 0, 0, 0, NULL);
     }
 }
 
@@ -458,7 +496,8 @@ static int SDLCALL worker(void *ud)
         }
         free(buf);
 
-        finished(key, px, w, h, 3, 0); /* px NULL on failure: the slot is freed */
+        /* px NULL on failure: the slot is freed */
+        finished(key, px, w, h, 3, 0, key_layer(key) == LAYER_DAY ? make_avg(px, 3, w, h) : NULL);
     }
     for (l = 0; l < LAYERS; l++)
         for (k = 0; k < PACK_SRCS; k++)
@@ -603,9 +642,13 @@ void earth_update(void)
                 glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
                 s->since = SDL_GetTicks();
                 s->state = SLOT_READY;
+                free(s->avg);
+                s->avg = batch[i].avg; /* the slot's now */
+                batch[i].avg = NULL;
             }
         }
         stbi_image_free(batch[i].px);
+        free(batch[i].avg);
     }
 }
 
@@ -628,7 +671,7 @@ static GLuint grid_vao[2], grid_vbo[2], grid_ibo[2];
 static int grid_n_index[2];
 static GLuint atmo_vao, dot_vao, dot_vbo;
 static GLint tu_vp, tu_cam, tu_bounds, tu_uvd, tu_uvn, tu_day, tu_night, tu_use, tu_sun, tu_allday;
-static GLint tu_basex, tu_firstx, tu_near, tu_org, tu_corner, tu_online, tu_alpha, tu_base, tu_first,
+static GLint tu_basex, tu_mbm, tu_mfm, tu_near, tu_org, tu_corner, tu_online, tu_alpha, tu_base,
     tu_sea;
 static GLint au_inv_right, au_inv_up, au_inv_fwd, au_cam, au_focal, au_size, au_sun, au_allday;
 static GLint du_size;
@@ -646,15 +689,20 @@ static const char *TILE_VS =
     "uniform vec4 bounds;\n"    /* lon0, lat0 (north edge), dlon, dlat, degrees */
     "uniform vec4 uvd;\n"       /* day texture offset xy, scale zw */
     "uniform vec4 uvn;\n"       /* night texture offset xy, scale zw */
-    "uniform vec4 basex;\n"     /* the same for base and first, below */
-    "uniform vec4 firstx;\n"
+    "uniform vec4 basex;\n"     /* the same for base, below */
+    /* The pack's and the downloaded imagery averaged over about 10 km, on a
+     * 5 x 5 lattice over the tile (field() in earth.c), so that the colour
+     * matching is the same on both sides of a tile edge. */
+    "uniform vec3 mbm[25];\n"
+    "uniform vec3 mfm[25];\n"
     "uniform int near_tile;\n"
     "uniform vec3 org;\n"       /* the tile's north-west corner from the camera, km */
     "uniform vec4 corner;\n"    /* its sin and cos of latitude, then longitude */
     "out vec2 v_uvd;\n"
     "out vec2 v_uvn;\n"
     "out vec2 v_base;\n"
-    "out vec2 v_first;\n"
+    "out vec3 v_bm;\n"
+    "out vec3 v_fm;\n"
     "out vec3 v_n;\n"
     "out vec3 v_view;\n"
     "void main() {\n"
@@ -681,7 +729,11 @@ static const char *TILE_VS =
     "    v_uvd = uvd.xy + uv * uvd.zw;\n"
     "    v_uvn = uvn.xy + uv * uvn.zw;\n"
     "    v_base = basex.xy + uv * basex.zw;\n"
-    "    v_first = firstx.xy + uv * firstx.zw;\n"
+    "    vec2 g = uv * 4.0;\n"
+    "    vec2 g0 = min(floor(g), vec2(3.0)), f = g - g0;\n"
+    "    int a = int(g0.y) * 5 + int(g0.x);\n"
+    "    v_bm = mix(mix(mbm[a], mbm[a + 1], f.x), mix(mbm[a + 5], mbm[a + 6], f.x), f.y);\n"
+    "    v_fm = mix(mix(mfm[a], mfm[a + 1], f.x), mix(mfm[a + 5], mfm[a + 6], f.x), f.y);\n"
     "    v_n = n;\n"
     "    v_view = -rel;\n"
     "    gl_Position = vp * vec4(rel, 1.0);\n"
@@ -692,7 +744,8 @@ static const char *TILE_FS =
     "in vec2 v_uvd;\n"
     "in vec2 v_uvn;\n"
     "in vec2 v_base;\n"
-    "in vec2 v_first;\n"
+    "in vec3 v_bm;\n"
+    "in vec3 v_fm;\n"
     "in vec3 v_n;\n"
     "in vec3 v_view;\n"
     "uniform sampler2D day;\n"
@@ -701,19 +754,19 @@ static const char *TILE_FS =
     "uniform vec3 sun;\n"
     "uniform float allday;\n"  /* 1: daylight everywhere */
     /* Downloaded imagery (day is then the downloaded tile), shown over the
-     * pack's and brought to its colours: base is the pack's deepest tile
-     * here, first the coarsest downloaded one. */
+     * pack's (base: its deepest tile here) and brought to its colours with
+     * the averages v_bm and v_fm. */
     "uniform int online;\n"
     "uniform float alpha;\n"   /* fading in */
     "uniform sampler2D base;\n"
-    "uniform sampler2D first;\n"
+
     "uniform float sea;\n"
     "const vec3 LUM = vec3(0.30, 0.59, 0.11);\n"
     "vec3 matched(vec3 c, vec3 b) {\n"
     /* Both averaged over about 10 km. The brightness follows the pack's,
      * the hue only some of the way; not where the average has much sea. */
-    "    vec3 bm = max(textureLod(base, v_base, 4.0).rgb, 0.02);\n"
-    "    vec3 fm = max(textureLod(first, v_first, 5.0).rgb, 0.02);\n"
+    "    vec3 bm = max(v_bm, 0.02);\n"
+    "    vec3 fm = max(v_fm, 0.02);\n"
     "    float gl = dot(bm, LUM) / dot(fm, LUM);\n"
     "    vec3 hue = clamp(bm / fm / gl, 0.5, 1.4);\n"
     "    hue = mix(vec3(1.0), hue, max(0.45 + 0.55 * smoothstep(0.5, 0.8, dot(fm, LUM)), sea));\n"
@@ -979,14 +1032,14 @@ static int gl_create(void)
     tu_sun = glGetUniformLocation(tile_prog, "sun");
     tu_allday = glGetUniformLocation(tile_prog, "allday");
     tu_basex = glGetUniformLocation(tile_prog, "basex");
-    tu_firstx = glGetUniformLocation(tile_prog, "firstx");
+    tu_mbm = glGetUniformLocation(tile_prog, "mbm");
+    tu_mfm = glGetUniformLocation(tile_prog, "mfm");
     tu_near = glGetUniformLocation(tile_prog, "near_tile");
     tu_org = glGetUniformLocation(tile_prog, "org");
     tu_corner = glGetUniformLocation(tile_prog, "corner");
     tu_online = glGetUniformLocation(tile_prog, "online");
     tu_alpha = glGetUniformLocation(tile_prog, "alpha");
     tu_base = glGetUniformLocation(tile_prog, "base");
-    tu_first = glGetUniformLocation(tile_prog, "first");
     tu_sea = glGetUniformLocation(tile_prog, "sea");
     au_inv_right = glGetUniformLocation(atmo_prog, "right");
     au_inv_up = glGetUniformLocation(atmo_prog, "up");
@@ -1193,12 +1246,16 @@ void earth_shutdown(void)
             if (workers[i])
                 SDL_WaitThread(workers[i], NULL);
         tilenet_shutdown(); /* after the loaders, which ask it for tiles */
-        for (i = 0; i < n_done; i++)
+        for (i = 0; i < n_done; i++) {
             stbi_image_free(done[i].px);
+            free(done[i].avg);
+        }
     }
-    for (i = 0; i < CACHE_SLOTS; i++)
+    for (i = 0; i < CACHE_SLOTS; i++) {
         if (slots[i].tex)
             glDeleteTextures(1, &slots[i].tex);
+        free(slots[i].avg);
+    }
     for (l = 0; l < LAYERS; l++) {
         free(packs[l].entries);
         free(packs[l].table);
@@ -1392,21 +1449,110 @@ static slot *ready(int level, int x, int y)
     return s;
 }
 
+/* A day tile with its block averages, for field(): asked for if it isn't
+ * loaded. A few remembered for the frame, as one tile's lattice keeps
+ * asking for the same few. */
+static slot *avg_tile(int level, int tx, int ty)
+{
+    enum { N = 16 };
+    static uint32_t keys[N];
+    static slot *found[N];
+    static uint64_t frame = (uint64_t)-1;
+    static int next;
+    uint32_t key = tkey(LAYER_DAY, level, tx, ty);
+    slot *s;
+    int i;
+    if (frame != frame_no) {
+        memset(keys, 0xFF, sizeof(keys));
+        frame = frame_no;
+    }
+    for (i = 0; i < N; i++)
+        if (keys[i] == key)
+            return found[i];
+    s = want(LAYER_DAY, level, tx, ty);
+    if (s && !s->avg)
+        s = NULL;
+    keys[next] = key;
+    found[next] = s;
+    next = (next + 1) % N;
+    return s;
+}
+
+/* The day imagery of one level averaged in blocks of about 10 km, at a
+ * point: bilinear between the four nearest block centres, whichever tiles
+ * they are in, so it is the same on both sides of a tile edge (each tile
+ * averaging only its own pixels left a visible step along tile edges).
+ * level: max_level, the pack's (AVG_N blocks a tile), or max_level + 1,
+ * the coarsest downloaded (half as many, the same size on the ground).
+ * Blocks whose tile isn't loaded yet are left out. Returns 0 if none is. */
+static int field(int level, double lat, double lon, float out[3])
+{
+    int per = level == max_level ? AVG_N : AVG_N / 2;
+    int gw = (2 << level) * per, gh = (1 << level) * per, k;
+    double u = (lon + 180.0) / 360.0 * gw - 0.5, v = (90.0 - lat) / 180.0 * gh - 0.5;
+    double x0 = floor(u), y0 = floor(v), fx = u - x0, fy = v - y0, wsum = 0;
+    double acc[3] = { 0, 0, 0 };
+    for (k = 0; k < 4; k++) {
+        int gx = (int)x0 + (k & 1), gy = (int)y0 + (k >> 1), c;
+        double w = ((k & 1) ? fx : 1 - fx) * ((k >> 1) ? fy : 1 - fy);
+        const unsigned char *p;
+        slot *s;
+        if (w <= 0)
+            continue;
+        gx = ((gx % gw) + gw) % gw;
+        gy = gy < 0 ? 0 : gy >= gh ? gh - 1 : gy;
+        if (!(s = avg_tile(level, gx / per, gy / per)))
+            continue;
+        gx %= per;
+        gy %= per;
+        for (c = 0; c < 3; c++) {
+            if (per == AVG_N) {
+                acc[c] += w * s->avg[(gy * AVG_N + gx) * 3 + c];
+            } else {
+                p = s->avg + ((2 * gy) * AVG_N + 2 * gx) * 3 + c;
+                acc[c] += w * (p[0] + p[3] + p[AVG_N * 3] + p[AVG_N * 3 + 3]) / 4.0;
+            }
+        }
+        wsum += w;
+    }
+    if (wsum <= 0)
+        return 0;
+    for (k = 0; k < 3; k++)
+        out[k] = (float)(acc[k] / wsum / 255.0);
+    return 1;
+}
+
+/* Fills the 5 x 5 lattice of averages over a tile (mbm, mfm in the shader). */
+static void match_lattice(const tile_ref *t, float bm[25][3], float fm[25][3])
+{
+    double dlon = 360.0 / (2 << t->level), dlat = 180.0 / (1 << t->level);
+    double lon0 = -180.0 + t->x * dlon, lat0 = 90.0 - t->y * dlat;
+    int i, j, c;
+    for (j = 0; j < 5; j++)
+        for (i = 0; i < 5; i++) {
+            double lat = lat0 - dlat * j / 4, lon = lon0 + dlon * i / 4;
+            float *b = bm[j * 5 + i], *f = fm[j * 5 + i];
+            int hb = field(max_level, lat, lon, b), hf = field(max_level + 1, lat, lon, f);
+            if (!hb || !hf) /* can't be matched here yet: left as it is */
+                for (c = 0; c < 3; c++)
+                    b[c] = f[c] = 0.5f;
+        }
+}
+
 /* Downloaded imagery for a tile past the packs' levels: the tile itself or
- * its nearest downloaded ancestor, and the two tiles its colours are
- * matched with (base: the pack's, first: the coarsest downloaded one).
- * NULL until all three are ready. *fade: how far it has faded in. */
+ * its nearest downloaded ancestor, and the pack's tile it is drawn over.
+ * NULL until those and the coarsest downloaded tile (which the colours are
+ * matched with) are ready. *fade: how far it has faded in. */
 static slot *online_tile(const tile_ref *t, float uvd[4], float *fade, slot **base,
-                         float uvb[4], slot **first, float uvf[4])
+                         float uvb[4])
 {
     uint64_t now = SDL_GetTicks();
     int d = t->level - max_level, L, x, y, wait;
-    slot *s = NULL, *f;
+    slot *s = NULL, *f, *first;
     *base = layer_tile(LAYER_DAY, t, max_level, uvb);
-    *first = want(LAYER_DAY, max_level + 1, t->x >> (d - 1), t->y >> (d - 1));
-    part_of(t, max_level + 1, uvf);
+    first = want(LAYER_DAY, max_level + 1, t->x >> (d - 1), t->y >> (d - 1));
     /* Nothing downloaded is shown before its colours can be matched. */
-    f = *first ? NULL : find_slot(tkey(LAYER_DAY, max_level + 1, t->x >> (d - 1), t->y >> (d - 1)));
+    f = first ? NULL : find_slot(tkey(LAYER_DAY, max_level + 1, t->x >> (d - 1), t->y >> (d - 1)));
     wait = f && f->state == SLOT_LOADING;
     for (L = t->level, x = t->x, y = t->y; L > max_level; L--, x >>= 1, y >>= 1) {
         /* Only every other level is worth downloading on the way. */
@@ -1414,7 +1560,7 @@ static slot *online_tile(const tile_ref *t, float uvd[4], float *fade, slot **ba
         if (s)
             break;
     }
-    if (!s || wait || !*base || !*first)
+    if (!s || wait || !*base || !first)
         return NULL;
     part_of(t, L, uvd);
     *fade = 1;
@@ -1442,7 +1588,6 @@ static void draw_tiles(const float vp[16])
     glUniform1i(tu_day, 0);
     glUniform1i(tu_night, 1);
     glUniform1i(tu_base, 2);
-    glUniform1i(tu_first, 3);
     for (i = 0; i < n_draw; i++) {
         const tile_ref *t = &draw_list[i];
         double dlon = 360.0 / (2 << t->level), dlat = 180.0 / (1 << t->level);
@@ -1450,8 +1595,9 @@ static void draw_tiles(const float vp[16])
         int k = t->level <= 2 ? 0 : 1, use_day = 1, use_night = 1;
         int pack_top = t->level < max_level ? t->level : max_level;
         float uvd[4] = { 0, 0, 1, 1 }, uvn[4] = { 0, 0, 1, 1 };
-        float uvb[4] = { 0, 0, 1, 1 }, uvf[4] = { 0, 0, 1, 1 }, fade = 1;
-        slot *sd = NULL, *sn = NULL, *base = NULL, *first = NULL;
+        float uvb[4] = { 0, 0, 1, 1 }, fade = 1;
+        int matched = 0;
+        slot *sd = NULL, *sn = NULL, *base = NULL;
         /* Only the layers this tile can show: a tile wholly in daylight
          * needs no night imagery, and the other way round (with room for
          * the twilight band). */
@@ -1468,8 +1614,15 @@ static void draw_tiles(const float vp[16])
         if (pack_top < 0)
             pack_top = 0;
         if (use_day && t->level > max_level && max_level >= 0) {
-            sd = online_tile(t, uvd, &fade, &base, uvb, &first, uvf);
+            sd = online_tile(t, uvd, &fade, &base, uvb);
             shows_online |= sd != NULL;
+            if (sd) {
+                float bm[25][3], fm[25][3];
+                match_lattice(t, bm, fm);
+                glUniform3fv(tu_mbm, 25, &bm[0][0]);
+                glUniform3fv(tu_mfm, 25, &fm[0][0]);
+                matched = 1;
+            }
         }
         if (use_day && !sd)
             sd = layer_tile(LAYER_DAY, t, pack_top, uvd);
@@ -1479,11 +1632,9 @@ static void draw_tiles(const float vp[16])
         glUniform4fv(tu_uvd, 1, uvd);
         glUniform4fv(tu_uvn, 1, uvn);
         glUniform2i(tu_use, use_day ? (sd ? 1 : 0) : -1, use_night ? (sn ? 1 : 0) : -1);
-        glUniform1i(tu_online, base != NULL && sd != NULL && sd != base && first != NULL &&
-                                   key_level(sd->key) > max_level);
+        glUniform1i(tu_online, matched);
         glUniform1f(tu_alpha, fade);
         glUniform4fv(tu_basex, 1, uvb);
-        glUniform4fv(tu_firstx, 1, uvf);
         glUniform1i(tu_near, t->level >= NEAR_LEVEL);
         if (t->level >= NEAR_LEVEL) {
             vec3 o = sub3(scale3(unit_ll(lat0, lon0), EARTH_R), cur_frame.pos);
@@ -1491,8 +1642,6 @@ static void draw_tiles(const float vp[16])
             glUniform4f(tu_corner, (float)sin(lat0 * DEG), (float)cos(lat0 * DEG),
                         (float)sin(lon0 * DEG), (float)cos(lon0 * DEG));
         }
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, first ? first->tex : 0);
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, base ? base->tex : 0);
         glActiveTexture(GL_TEXTURE1);
