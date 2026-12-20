@@ -288,6 +288,12 @@ GAZA_MAX_LON = 34.6  # Gaza lies west of this, the West Bank east of it
 # project owner's decision, 2026-11-22). Regions are GeoNames' admin1 areas
 # (admin1CodesASCII.txt), placed at their capital.
 COUNTRY_WIDE = "Country-wide"
+# Radio Browser gives many stations their country's middle as a position
+# (872 in Brazil at -14.2350, -51.9253 in December 2026): a position this
+# many stations share exactly, with no town within the city distance, is a
+# placeholder and counts as none (the project owner's decision, 2026-12-20).
+PLACEHOLDER_MIN = 5
+PLACEHOLDER_NOTE = "(Radio Browser's position is a placeholder many stations share)"
 NOCOORD_TOWN_POP = 20000
 ALT_NAME_POP = 15000  # towns this big are also found by their other names
 REGION_TOWN_WINS_POP = 1000000  # "New York": the city, not the state
@@ -1237,7 +1243,21 @@ def fetch(api, args):
 # ------------------------------------------------------------- conversion
 
 
-def sister_positions(stations, cities):
+def placeholder_positions(stations, cities, max_km):
+    """The (lat, lon) positions PLACEHOLDER_MIN or more stations share, with
+    no town within max_km."""
+    count = {}
+    for st in stations:
+        lat = coord(st.get("geo_lat"), -90, 90)
+        lon = coord(st.get("geo_long"), -180, 180)
+        if lat is None or lon is None or (abs(lat) < 1e-6 and abs(lon) < 1e-6):
+            continue
+        count[(lat, lon)] = count.get((lat, lon), 0) + 1
+    return {k for k, n in count.items()
+            if n >= PLACEHOLDER_MIN and not cities.near_town(k[0], k[1], max_km)}
+
+
+def sister_positions(stations, cities, placeholders=frozenset()):
     """(country code, folded name) -> (lat, lon, country code) of stations
     with coordinates, checked as convert() checks them; the most popular
     wins. Stations without coordinates are placed at their sister's."""
@@ -1247,7 +1267,8 @@ def sister_positions(stations, cities):
             continue
         lat = coord(st.get("geo_lat"), -90, 90)
         lon = coord(st.get("geo_long"), -180, 180)
-        if lat is None or lon is None or (abs(lat) < 1e-6 and abs(lon) < 1e-6):
+        if lat is None or lon is None or (abs(lat) < 1e-6 and abs(lon) < 1e-6) or \
+                (lat, lon) in placeholders:
             continue
         name = clean_name(st.get("name"))
         cc = clean(st.get("countrycode"), 2).upper()
@@ -1282,7 +1303,8 @@ def convert(stations, args, cities):
     skipped = {}
     out = []
     without = bool(getattr(args, "without_coords", False) and cities)
-    sisters = sister_positions(stations, cities) if without else {}
+    placeholders = placeholder_positions(stations, cities, args.city_km) if cities else set()
+    sisters = sister_positions(stations, cities, placeholders) if without else {}
 
     def skip(why):
         skipped[why] = skipped.get(why, 0) + 1
@@ -1302,6 +1324,8 @@ def convert(stations, args, cities):
         lat = coord(st.get("geo_lat"), -90, 90)
         lon = coord(st.get("geo_long"), -180, 180)
         no_coords = lat is None or lon is None or (abs(lat) < 1e-6 and abs(lon) < 1e-6)
+        placeholder = not no_coords and (lat, lon) in placeholders
+        no_coords = no_coords or placeholder
         if no_coords and not without:
             skip("no usable coordinates")
             continue
@@ -1399,6 +1423,8 @@ def convert(stations, args, cities):
             notes += " web:" + homepage
         if geo != "ok":
             notes += " " + GEO_NOTES[geo]
+        if placeholder:
+            notes += " " + PLACEHOLDER_NOTE
         if relabelled:
             notes += " (country: %s, where the position is)" % country
         line = " | ".join([
@@ -1651,10 +1677,12 @@ def main(argv=None):
                                geo.get("capital", 0)))
         if args.without_coords:
             print("  Without coordinates: another stream %d, region's town %d, region %d, "
-                  "town in name %d, region in name %d, country-wide %d."
+                  "town in name %d, region in name %d, country-wide %d; of them, a "
+                  "placeholder position %d."
                   % (geo.get("sister", 0), geo.get("region_town", 0), geo.get("admin1", 0),
                      geo.get("name_town", 0), geo.get("name_region", 0),
-                     geo.get("country", 0)))
+                     geo.get("country", 0),
+                     sum(1 for l in lines if PLACEHOLDER_NOTE in l[0])))
     if skipped:
         print("Skipped:")
         for why, n in sorted(skipped.items(), key=lambda kv: -kv[1]):

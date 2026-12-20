@@ -2924,9 +2924,68 @@ static int hosts_meet(char a[2][256], char b[2][256])
     return 0;
 }
 
+/* Radio Browser gives many stations their country's middle as a position:
+ * a position PLACEHOLDER_MIN or more stations share exactly, with no town
+ * within the city distance, is a placeholder and counts as none. */
+#define PLACEHOLDER_MIN 5
+#define PLACEHOLDER_NOTE "(Radio Browser's position is a placeholder many stations share)"
+
+typedef struct {
+    double lat, lon;
+} latlon;
+
+static int latlon_cmp(const void *a, const void *b)
+{
+    const latlon *x = (const latlon *)a, *y = (const latlon *)b;
+    if (x->lat != y->lat)
+        return x->lat < y->lat ? -1 : 1;
+    if (x->lon != y->lon)
+        return x->lon < y->lon ? -1 : 1;
+    return 0;
+}
+
+/* The placeholder positions, sorted; *np of them. */
+static latlon *placeholder_positions(rb_geo *g, const json_value *const *stations, size_t n,
+                                     double max_km, size_t *np)
+{
+    latlon *all = (latlon *)malloc((n ? n : 1) * sizeof(latlon)), *out;
+    size_t i, j, na = 0, no = 0;
+    *np = 0;
+    if (!all)
+        return NULL;
+    for (i = 0; i < n; i++) {
+        double lat, lon;
+        if (!coord(json_get(stations[i], "geo_lat"), -90, 90, &lat) ||
+            !coord(json_get(stations[i], "geo_long"), -180, 180, &lon) ||
+            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6))
+            continue;
+        all[na].lat = lat;
+        all[na++].lon = lon;
+    }
+    qsort(all, na, sizeof(latlon), latlon_cmp);
+    out = all; /* written in place: no >= the next run's start */
+    for (i = 0; i < na; i = j) {
+        for (j = i + 1; j < na && !latlon_cmp(&all[i], &all[j]); j++)
+            ;
+        if (j - i >= PLACEHOLDER_MIN && !near_town(g, all[i].lat, all[i].lon, max_km, NULL))
+            out[no++] = all[i];
+    }
+    *np = no;
+    return out;
+}
+
+static int is_placeholder(const latlon *p, size_t np, double lat, double lon)
+{
+    latlon k;
+    k.lat = lat;
+    k.lon = lon;
+    return np && bsearch(&k, p, np, sizeof(latlon), latlon_cmp) != NULL;
+}
+
 /* sister_positions(): (cc, folded name) -> the position of the first
  * station with coordinates by that name, as check_position() leaves it. */
 static void sister_positions(rb_geo *g, const json_value *const *stations, size_t n,
+                             const latlon *ph, size_t nph,
                              strmap *map, sister **list, size_t *nlist)
 {
     size_t i, cap = 0;
@@ -2947,7 +3006,7 @@ static void sister_positions(rb_geo *g, const json_value *const *stations, size_
             continue;
         if (!coord(json_get(st, "geo_lat"), -90, 90, &lat) ||
             !coord(json_get(st, "geo_long"), -180, 180, &lon) ||
-            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6))
+            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6) || is_placeholder(ph, nph, lat, lon))
             continue;
         clean_name(st, &name);
         clean_field(st, "countrycode", 2, &cc);
@@ -3246,6 +3305,8 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     size_t i, cap = 0, nsisters = 0;
     int rc = 0, without = o->without_coords && geo;
     strmap sisters;
+    latlon *placeholders = NULL;
+    size_t nplaceholders = 0;
     sister *slist = NULL;
 
     memset(out, 0, sizeof(*out));
@@ -3267,13 +3328,16 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     ustr_init(&tmp2);
     if (geo)
         build_country_names(geo, stations, n);
+    if (geo)
+        placeholders = placeholder_positions(geo, stations, n, o->city_km, &nplaceholders);
     if (without)
-        sister_positions(geo, stations, n, &sisters, &slist, &nsisters);
+        sister_positions(geo, stations, n, placeholders, nplaceholders, &sisters, &slist,
+                         &nsisters);
 
     for (i = 0; i < n && rc == 0; i++) {
         const json_value *st = stations[i];
         double lat, lon;
-        int is_hls, dummy, have_home, relabelled = 0, no_coords, moved = 0;
+        int is_hls, dummy, have_home, relabelled = 0, no_coords, moved = 0, placeholder = 0;
         long bitrate;
         char *s_uuid, *s_url, buf[200];
         const char *geo_how = "ok", *place_from = "none";
@@ -3300,6 +3364,8 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
         no_coords = !coord(json_get(st, "geo_lat"), -90, 90, &lat) ||
                     !coord(json_get(st, "geo_long"), -180, 180, &lon) ||
                     (fabs(lat) < 1e-6 && fabs(lon) < 1e-6);
+        if (!no_coords && is_placeholder(placeholders, nplaceholders, lat, lon))
+            no_coords = placeholder = 1;
         if (no_coords && !without) {
             rc = add_skip(out, "no usable coordinates");
             free(s_uuid);
@@ -3505,6 +3571,10 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
             ustr_push(&notes, ' ');
             ustr_append_ascii(&notes, geo_note(geo_how));
         }
+        if (placeholder) {
+            ustr_push(&notes, ' ');
+            ustr_append_ascii(&notes, PLACEHOLDER_NOTE);
+        }
         if (relabelled) {
             ustr_append_ascii(&notes, " (country: ");
             ustr_append(&notes, &country);
@@ -3555,6 +3625,7 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     }
 
     strmap_free(&sisters);
+    free(placeholders);
     free(slist);
     strmap_free(&seen_uuid);
     strmap_free(&seen_url);
@@ -3764,9 +3835,16 @@ char *rb_report(const rb_result *r, const rb_options *o, int with_cities, const 
                    "in name %ld, country corrected %ld, moved to region %ld, moved to capital "
                    "%ld.\n", geo[0], geo[1], geo[2], geo[3], geo[4], geo[5], geo[6], geo[7]);
     if (with_cities && o->without_coords)
+    {
+        long nph = 0;
+        for (i = 0; i < r->n; i++)
+            if (strstr(r->lines[i].line, PLACEHOLDER_NOTE))
+                nph++;
         sb_add(&b, "  Without coordinates: another stream %ld, region's town %ld, region %ld, "
-                   "town in name %ld, region in name %ld, country-wide %ld.\n",
-               geo[8], geo[9], geo[10], geo[11], geo[12], geo[13]);
+                   "town in name %ld, region in name %ld, country-wide %ld; of them, a "
+                   "placeholder position %ld.\n",
+               geo[8], geo[9], geo[10], geo[11], geo[12], geo[13], nph);
+    }
     if (r->nskipped) {
         /* Most first; equal counts in the order first seen (a stable sort). */
         size_t *ord = (size_t *)malloc(r->nskipped * sizeof(size_t));

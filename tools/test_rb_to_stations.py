@@ -466,6 +466,28 @@ class Occupied2(unittest.TestCase):
         self.assertEqual(place("RU", "Russia", "Radio Sputnik Южная Осетия", "", "", set(), {}),
                          (42.22764, 43.96861, "name_region", "GE"))
 
+    def test_placeholder_positions(self):
+        """A position 5+ stations share, with no town near, counts as none."""
+        mid = dict(country="Russia", countrycode="RU", geo_lat=61.524, geo_long=105.3188)
+        four = dict(country="Russia", countrycode="RU", geo_lat=60.0, geo_long=100.0)
+        sts = [station(name="Radio Moscow", url_resolved="http://e.com/0", **mid)]
+        sts += [station(name="Mid %d" % i, url_resolved="http://e.com/m%d" % i, **mid)
+                for i in range(4)]
+        sts += [station(name="Four %d" % i, url_resolved="http://e.com/f%d" % i, **four)
+                for i in range(4)]
+        out, skipped = rb.convert(sts, Args(without_coords=True), self.c)
+        by = {l[0].split(" | ")[0]: l[0].split(" | ") for l in out}
+        self.assertEqual(by["Radio Moscow"][3], "Moscow")
+        self.assertIn(rb.PLACEHOLDER_NOTE, by["Radio Moscow"][7])
+        # No borders here, so no Country-wide place: the rest aren't left at the point.
+        self.assertNotIn("Mid 0", by)
+        self.assertEqual(skipped.get("no coordinates, and no country to place it in"), 4)
+        self.assertIn("Four 0", by)  # 4 sharing a point: an ordinary position
+        self.assertNotIn(rb.PLACEHOLDER_NOTE, by["Four 0"][7])
+        out, skipped = rb.convert(sts, Args(), self.c)
+        self.assertEqual(len(out), 4)
+        self.assertEqual(skipped.get("no usable coordinates"), 5)
+
 
 class Territory(unittest.TestCase):
     def setUp(self):
@@ -518,6 +540,7 @@ class Territory(unittest.TestCase):
         out, _ = rb.convert([station(name="Gaza FM", country="Palestine", countrycode="PS",
                                      geo_lat=31.50, geo_long=34.47)], Args(), self.c)
         self.assertEqual(out[0][0].split(" | ")[2], "Gaza")
+
 
 
 class Convert(unittest.TestCase):

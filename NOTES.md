@@ -3652,3 +3652,29 @@ list (which uses `core/rb_build.c`), or deleting the file, gets the fix.
 
 **Linux:** the same changes apply to its copy of both tools, its map files
 and its bundled list.
+
+## Build 32 (2026-12-20): placeholder positions
+
+Download station list on the phone (build 31) gave 2,448 stations no place
+name. Radio Browser now gives many stations their country's middle as a
+position, rather than none: 872 in Brazil at exactly −14.2350, −51.9253,
+and hundreds more in Venezuela, Argentina, Canada and Indonesia, plus US
+state middles. They sat in empty country as a pile of dots you couldn't
+tell apart. The 22 November snapshot behind the bundled list has almost
+none, so the bundled list is unchanged.
+
+**The rule (Aisling's decision):** a position that 5 or more stations share
+exactly, with no town within the city distance (30 km), is a placeholder
+and counts as no position. Those stations are placed like any station
+without coordinates: another stream of the same station, their region, a
+town or region in their name, or the country's Country-wide place. Their
+notes say "(Radio Browser's position is a placeholder many stations
+share)". In lists built without `--without-coords` (the Vita's) they are
+left out, as stations without coordinates are.
+
+**Checked:** on a fresh snapshot (20 December, 69,000 stations) stations
+with no place name went from 2,446 to 67; 2,644 stations moved, about 600
+of them into a town named in the station's name (Rádio Curitiba, CBN
+Caruaru, Jeay FM Larkana), the rest into Country-wide places or their
+state's capital. No station was added or lost. The C and Python builders
+give the same lists on both snapshots. New tests in both.

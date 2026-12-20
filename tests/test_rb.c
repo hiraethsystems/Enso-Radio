@@ -329,6 +329,60 @@ static void test_geo(void)
     rb_geo_free(g);
 }
 
+/* Five stations sharing a position with no town near (Radio Browser's
+ * placeholder for a country's middle) count as having none; four don't. */
+static void test_placeholder(void)
+{
+    static const char towns[] =
+        "1\tLondon\tLondon\t\t51.51\t-0.13\tP\tPPLC\tGB\t\tENG\t\t\t\t8961989\t\t\t\t\n";
+    rb_geo *g = rb_geo_new();
+    rb_options o;
+    rb_result r;
+    char err[100], json[4000];
+    json_value *v;
+    const json_value *st[9];
+    size_t i, len = 0;
+    int ph = 0;
+    len += (size_t)snprintf(json + len, sizeof(json) - len, "[");
+    for (i = 0; i < 9; i++)
+        len += (size_t)snprintf(json + len, sizeof(json) - len,
+                                "%s{\"stationuuid\":\"%u\",\"name\":\"%s %u\","
+                                "\"url_resolved\":\"http://e/%u\",\"country\":\"United Kingdom\","
+                                "\"countrycode\":\"GB\",\"geo_lat\":%s,\"codec\":\"MP3\","
+                                "\"bitrate\":128,\"hls\":0,\"lastcheckok\":1}",
+                                i ? "," : "", (unsigned)i, i < 5 ? "London Mid" : "Four",
+                                (unsigned)i, (unsigned)i,
+                                i < 5 ? "54.0,\"geo_long\":-2.0" : "53.0,\"geo_long\":-1.0");
+    snprintf(json + len, sizeof(json) - len, "]");
+    CHECK(g && rb_geo_load_cities(g, towns, sizeof(towns) - 1) == 1);
+    v = json_parse(json, strlen(json), err, sizeof(err));
+    CHECK(v != NULL);
+    if (!g || !v) {
+        rb_geo_free(g);
+        return;
+    }
+    for (i = 0; i < v->n; i++)
+        st[i] = &v->items[i];
+    rb_options_default(&o);
+    o.without_coords = 1;
+    CHECK(rb_convert(st, v->n, &o, g, &r) == 0);
+    CHECK(r.n == 9);
+    for (i = 0; i < r.n; i++) {
+        int has = strstr(r.lines[i].line, "placeholder many stations share") != NULL;
+        ph += has;
+        if (has)
+            CHECK(strstr(r.lines[i].line, "| London |") != NULL);
+    }
+    CHECK(ph == 5);
+    rb_result_free(&r);
+    o.without_coords = 0;
+    CHECK(rb_convert(st, v->n, &o, g, &r) == 0);
+    CHECK(r.n == 4);
+    rb_result_free(&r);
+    json_free(v);
+    rb_geo_free(g);
+}
+
 /* A station whose position wins over its country, moved to a country no
  * other station is in (a download for some countries only): the borders
  * file names it. */
@@ -469,6 +523,7 @@ void run_rb_tests(void)
     test_zip();
     test_convert();
     test_geo();
+    test_placeholder();
     test_country_from_borders();
     test_without_coords();
 }
