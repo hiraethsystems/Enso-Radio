@@ -59,6 +59,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
         backDispatcher.setOnBackInvokedDispatcher(onBackInvokedDispatcher)
         Prefs.init(this)
         Playback.init(this)
+        History.init(this)
         GlobeDetail.init(this)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             intent?.getStringExtra("globe_url")?.let { GlobeDetail.overrideBaseUrl(it) }

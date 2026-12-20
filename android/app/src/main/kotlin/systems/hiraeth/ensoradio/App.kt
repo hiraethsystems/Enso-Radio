@@ -102,7 +102,7 @@ object AppInfo {
     var build = 0
 }
 
-enum class Page { None, Search, NowPlaying, Settings, About, Help, Station, PlaceStation, EditStation, AddStation, Download }
+enum class Page { None, Search, NowPlaying, Settings, About, Help, Station, PlaceStation, EditStation, AddStation, Download, History }
 enum class Anchor { Full, Half, Peek }
 
 /** Where the interface is: the page over the globe, the sheet's tab, Browse. */
@@ -258,6 +258,7 @@ fun EnsoApp() {
                     Page.Station -> StationPage()
                     Page.PlaceStation -> PlaceStationPage()
                     Page.EditStation -> EditStationPage()
+                    Page.History -> HistoryPage()
                     Page.AddStation -> AddStationPage()
                     Page.Download -> DownloadPage()
                     Page.None -> {}
@@ -658,6 +659,7 @@ private fun SearchBar(modifier: Modifier) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Add station by address") }, onClick = { menu = false; Nav.open(Page.AddStation) })
                     DropdownMenuItem(text = { Text("Download station list") }, onClick = { menu = false; Nav.open(Page.Download) })
+                    DropdownMenuItem(text = { Text("Songs heard") }, onClick = { menu = false; Nav.open(Page.History) })
                     DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; Nav.open(Page.Settings) })
                     DropdownMenuItem(text = { Text("How to use") }, onClick = { menu = false; Nav.open(Page.Help) })
                     DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; Nav.open(Page.About) })

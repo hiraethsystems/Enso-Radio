@@ -3748,3 +3748,18 @@ suggested it overnight without spotting that). This build improves it:
   bar showed "Sleep in 5 min".
 - **Not checked:** how the fade sounds, and the countdown on the lock
   screen of a real phone.
+
+## Build 36 (2026-12-20): Songs heard
+
+- **⋮ › Songs heard:** each new title a station sends while playing, newest
+  first, with the station and time. Tap to copy the title; touch and hold
+  to share it (Android's share sheet, so the user picks where it goes:
+  nothing is looked up online). Clear asks first.
+- **history.txt** in the user's folder, `2026-12-20 02:44 | РадиоКанск |
+  Foghat - Take It Or Leave It`, the newest 1,000; appended on a background
+  thread. A title that's blank, "-", the station's own name, or the same as
+  the last one isn't kept.
+- **Checked on the emulator:** playing Kansk's station wrote its title to
+  history.txt and the page showed it.
+- **Uncertain:** some stations send adverts or programme names as titles;
+  those go in the list too.

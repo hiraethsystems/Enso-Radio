@@ -556,6 +556,7 @@ fun AboutPage() {
                     "and download a fresh list from Radio Browser when you choose",
                 "Edit any station: its name, an English translation, its genre, website and town",
                 "Names in other scripts spelt in Latin letters too, if you like",
+                "Songs heard: the titles stations sent while you listened, to copy or share",
             ).forEach {
                 Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
             }

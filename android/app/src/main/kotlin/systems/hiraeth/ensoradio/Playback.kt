@@ -187,6 +187,7 @@ object Playback {
         state = newState
         station = Latin.decorate(newStation)
         detail = newDetail
+        if (newState == PLAYING && newDetail.isNotEmpty()) History.heard(newStation, newDetail)
         place = newPlace
         Log.i(TAG, "playback: state $was -> $newState, '$newStation'")
 

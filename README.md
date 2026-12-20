@@ -91,6 +91,8 @@ Also there:
   websites, towns), matched by stream address. Touch and hold a station and
   choose Edit or Change town; or edit the file itself, which explains its
   fields at the top. A new station list keeps these.
+- `history.txt`: songs heard (date and time, station, title), the newest
+  thousand, as shown in Menu > Songs heard.
 - `cache/`: GeoNames' town list and Natural Earth's borders, downloaded the
   first time you use Download station list (about 14 MB) and kept for next
   time.
