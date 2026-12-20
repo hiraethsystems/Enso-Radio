@@ -7,6 +7,8 @@
 #include <time.h>
 
 #include "earth.h"
+#include "maplabels.h"
+#include "tilenet.h"
 /* core/globe.h's dwell timer: a place plays once it has stayed under the
  * crosshair for a moment. */
 #include "globe.h"
@@ -44,6 +46,9 @@ static double fly_lat, fly_lon;
 static v3 spin_axis;      /* coasting: the camera turns about this unit axis */
 static double spin_rate;  /* ... at this many radians per second */
 static globe_dwell dwell;
+static int auto_play = 1; /* the place under the crosshair plays */
+static int show_lines = 1, show_names = 1;
+static int online, keep_mb = 1024, imagery_bits = -1;
 static int candidate = -1, started;
 static int px_w, px_h;
 static float dens = 1.0f;
@@ -155,15 +160,50 @@ void globeview_init(const library *lib, const config *cfg, const globeview_hooks
     cam.alt = config_get_int(cfg, "globe", "alt_km", 7000, (int)GLOBE_ALT_MIN,
                              (int)GLOBE_ALT_MAX);
     alt_target = cam.alt;
+    auto_play = config_get_int(cfg, "globe", "auto_tune", 1, 0, 1);
+    show_lines = config_get_int(cfg, "globe", "lines", 1, 0, 1);
+    show_names = config_get_int(cfg, "globe", "names", 1, 0, 1);
     globe_dwell_init(&dwell);
-    if (earth_init(day_pack, night_pack) != 0)
-        LOG("globe: could not start the renderer");
+    {
+        /* Kept close-up imagery: the app's cache folder, which Android may
+         * empty when storage runs low (that's fine: it downloads again). */
+        const char *c = SDL_GetAndroidCachePath();
+        char cache[1100];
+        snprintf(cache, sizeof(cache), "%s/imagery/", c ? c : ".");
+        if (earth_init(day_pack, night_pack, "earth-lines.pack", c ? cache : NULL) != 0)
+            LOG("globe: could not start the renderer");
+    }
+    online = config_get_int(cfg, "globe", "online_imagery", 0, 0, 1);
+    keep_mb = config_get_int(cfg, "globe", "imagery_mb", 1024, 100, 100000);
+    tilenet_set_limit_mb(keep_mb);
+    earth_set_online(online);
+    earth_show_lines(show_lines);
     earth_set_places(lib);
+    maplabels_init("earth-names.txt");
+    maplabels_set_library(lib);
 }
 
 void globeview_shutdown(void)
 {
+    maplabels_shutdown();
     earth_shutdown();
+}
+
+void globeview_library_changed(void)
+{
+    earth_set_places(L);
+    maplabels_set_library(L);
+    /* The place under the crosshair now counts as tuned, so reloading the
+     * list doesn't start it playing (a flight to a place after this
+     * forces that place instead). */
+    globe_dwell_init(&dwell);
+    candidate = px_w > 0 && px_h > 0
+                    ? earth_pick(&cam, px_w, px_h, px_w / 2.0, px_h / 2.0, PICK_DP * dens)
+                    : -1;
+    globe_dwell_force(&dwell, candidate);
+    /* Place indices have changed: send the label again even if it reads
+     * the same. */
+    last_label[0] = '\0';
 }
 
 void globeview_save(config *cfg)
@@ -171,11 +211,58 @@ void globeview_save(config *cfg)
     config_set_int(cfg, "globe", "lat_x100", (int)lround(cam.lat * 100));
     config_set_int(cfg, "globe", "lon_x100", (int)lround(cam.lon * 100));
     config_set_int(cfg, "globe", "alt_km", (int)lround(alt_target));
+    config_set_int(cfg, "globe", "auto_tune", auto_play);
+    config_set_int(cfg, "globe", "lines", show_lines);
+    config_set_int(cfg, "globe", "names", show_names);
+    config_set_int(cfg, "globe", "online_imagery", online);
+    config_set_int(cfg, "globe", "imagery_mb", keep_mb);
+}
+
+void globeview_set_online(int on)
+{
+    online = on != 0;
+    earth_set_online(online);
+}
+
+void globeview_set_keep_mb(int mb)
+{
+    keep_mb = mb < 100 ? 100 : mb;
+    tilenet_set_limit_mb(keep_mb);
+    tilenet_kept_bytes(); /* starts the downloader's thread, which adds up what is kept */
+}
+
+void globeview_set_map(int lines, int names)
+{
+    if (lines >= 0) {
+        show_lines = lines != 0;
+        earth_show_lines(show_lines);
+    }
+    if (names >= 0)
+        show_names = names != 0;
+}
+
+void globeview_set_auto_play(int on)
+{
+    auto_play = on != 0;
+    /* Turning it on over a place shouldn't play that place at once. */
+    globe_dwell_force(&dwell, candidate);
+}
+
+int globeview_auto_play(void)
+{
+    return auto_play;
+}
+
+/* Whether resting the crosshair on a place plays it. */
+static int dwell_plays(void)
+{
+    return auto_play && !(H.held && H.held());
 }
 
 void globeview_gl_reset(void)
 {
     earth_gl_reset();
+    maplabels_gl_reset();
 }
 
 void globeview_goto(double lat, double lon, double alt)
@@ -242,6 +329,11 @@ void globeview_show_place(int pl, int play)
     focus_place(pl);
     if (play)
         tune(pl);
+}
+
+void globeview_show_playing(void)
+{
+    focus_place(playing_place());
 }
 
 /* Where the grabbed point is on screen with the camera at (lat, lon). */
@@ -447,13 +539,15 @@ static void on_tap(double x, double y, Uint64 now_ms)
     last_tap_ms = now_ms;
     last_tap_x = x;
     last_tap_y = y;
-    /* A tap on a dot turns to it and plays it. */
+    /* A tap on a dot turns to it and plays it; with a station held, only
+     * turns to it, so its stations show in the Here tab. */
     {
         int p = earth_pick(&cam, px_w, px_h, x, y, DOT_TAP_DP * dens);
         if (p >= 0) {
             LOG("globe: tapped %s, %s", L->places[p].name, L->places[p].country);
             focus_place(p);
-            tune(p);
+            if (!(H.held && H.held()))
+                tune(p);
             if (H.tick)
                 H.tick();
         }
@@ -636,18 +730,28 @@ void globeview_frame(int w, int h, float density, double unix_s)
         /* While a finger is down the timer follows the candidate but
          * doesn't fire; it tunes once the globe is let go. */
         int t = globe_dwell_update(&dwell, candidate, now, n_fingers ? 1e9 : DWELL_S);
-        if (t >= 0) {
+        if (t >= 0 && dwell_plays()) {
             LOG("globe: tuned to %s, %s", L->places[t].name, L->places[t].country);
             tune(t);
             if (H.tick)
                 H.tick();
         }
     }
-    if (candidate >= 0 && candidate != playing_place())
+    if (candidate >= 0 && candidate != playing_place() && dwell_plays())
         progress = globe_dwell_progress(&dwell, now, DWELL_S);
     update_label();
 
     earth_update();
     earth_set_time(unix_s > 0 ? unix_s : (double)time(NULL));
     earth_render(&cam, w, h, dens, candidate, playing_place(), progress >= 1 ? 0 : progress);
+    if (show_names)
+        maplabels_draw(&cam, w, h, dens, candidate >= 0 ? candidate : playing_place());
+    {
+        int bits = earth_shows_online() | earth_wants_online() << 1 |
+                   (online && tilenet_failing()) << 2;
+        if (bits != imagery_bits && H.imagery) {
+            imagery_bits = bits;
+            H.imagery(bits);
+        }
+    }
 }

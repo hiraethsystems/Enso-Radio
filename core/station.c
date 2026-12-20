@@ -21,6 +21,8 @@ static void station_free_fields(station *s)
     free_field(s->city);
     free_field(s->genre);
     free_field(s->notes);
+    free_field(s->own_name);
+    free_field(s->english);
     free_field(s->source_file);
     free_field(s->sort_key);
 }
@@ -68,7 +70,7 @@ static void station_blank(station *s)
 {
     memset(s, 0, sizeof(*s));
     s->name = s->url = s->country = s->city = s->genre = s->notes = empty_string;
-    s->source_file = s->sort_key = empty_string;
+    s->source_file = s->sort_key = s->own_name = s->english = empty_string;
     s->place = -1;
 }
 

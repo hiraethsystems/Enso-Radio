@@ -166,6 +166,9 @@ object Playback {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    /** From the Quick Settings tile. */
+    fun tileCommand(cmd: Int) = command(cmd)
+
     private fun command(cmd: Int) {
         Log.i(TAG, "playback: command $cmd")
         try {
@@ -185,8 +188,10 @@ object Playback {
         val s = session ?: return
         val was = state
         state = newState
-        station = newStation
+        station = Latin.decorate(newStation)
         detail = newDetail
+        if (newState == PLAYING && newDetail.isNotEmpty()) History.heard(newStation, newDetail)
+        if (newState != was) RadioTile.refresh(app)
         place = newPlace
         Log.i(TAG, "playback: state $was -> $newState, '$newStation'")
 
@@ -250,6 +255,12 @@ object Playback {
         }
     }
 
+    /** Shows the notification again (the sleep timer changed). */
+    fun refreshNotification() {
+        if (session == null || !serviceStarted || state == STOPPED) return
+        app.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+    }
+
     /** The playback notification; the service shows it while it runs. */
     fun notification(): Notification {
         val s = session!!
@@ -262,6 +273,16 @@ object Playback {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(state == PLAYING || state == CONNECTING)
             .setCategory(Notification.CATEGORY_TRANSPORT)
+            .apply {
+                // The sleep timer counts down in the notification's header.
+                val end = SleepTimer.endsAt
+                if (end > 0) {
+                    setWhen(System.currentTimeMillis() + (end - android.os.SystemClock.elapsedRealtime()))
+                    setShowWhen(true)
+                    setUsesChronometer(true)
+                    setChronometerCountDown(true)
+                }
+            }
             .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken))
             .build()
     }

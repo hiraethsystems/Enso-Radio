@@ -26,6 +26,10 @@ void run_stream_tests(void);
 void run_hls_tests(void);
 void run_rb_tests(void);
 void run_sun_tests(void);
+void run_placenames_tests(void);
+void run_webtile_tests(void);
+void run_edits_tests(void);
+void run_leveller_tests(void);
 /* ensoradio_test FILE...: checks generated stations files instead. */
 int check_station_files(int argc, char **argv);
 

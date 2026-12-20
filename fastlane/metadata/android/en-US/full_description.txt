@@ -1,0 +1,20 @@
+Ensō Radio is a radio explorer: spin the globe, hold the ring over a place, and hear what's on air there. It's a player for internet radio streams, with a station list that is yours to keep and edit.
+
+<b>What it does</b>
+<ul>
+<li>A globe from NASA's satellite imagery, with a moving day and night side and city lights at night, or daylight everywhere. Coasts, borders, lakes, rivers and the names of countries and towns, more as you zoom in.</li>
+<li>Hold a place under the ring and it plays, or tap to play. Search, browse by country or genre, keep favourites, and go back to recent stations.</li>
+<li>Pin the station playing while you look around, jump to a random place, and fly back to the station playing.</li>
+<li>Plays MP3, AAC and HE-AAC, Ogg Vorbis, Opus, FLAC and HLS streams, in the background with controls in the notification, on the lock screen and on Bluetooth. A Quick Settings tile, a sleep timer that fades out, and Even volume for quiet and loud stations.</li>
+<li>Songs heard: the titles stations send, to copy or share.</li>
+<li>About 51,000 stations included: a dated snapshot of the Radio Browser community directory. Stations change and close, so keeping your list up to date is up to you.</li>
+<li>Your own stations: add one by address, open M3U and PLS playlists, give stations a town, and edit any station's name, genre, website and town, with English names shown beside the original if you like.</li>
+<li>Download station list builds a fresh list from Radio Browser, only when you ask.</li>
+</ul>
+
+<b>Network use</b>
+The app connects to the radio stations you play. Radio Browser is contacted only when you choose Download station list. The optional full-detail globe comes from the app's GitHub releases, and the optional sharper close-up images from EOX's map server (maps.eox.at), which sees your IP address and the areas you look at; both are off until you turn them on.
+
+No Google Play Services, no analytics, no ads, no account.
+
+Your files (station list, edits, favourites, songs heard) are in Android/data/systems.hiraeth.ensoradio/files, which a computer can reach over USB.

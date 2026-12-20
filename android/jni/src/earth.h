@@ -3,7 +3,8 @@
  * (lat, lon), looking straight down, at an altitude in km. Imagery comes
  * from two tile pyramids (tools/make_earth.py: day and night) streamed from
  * the APK on worker threads and blended at the terminator for the time
- * given; the place dots, the crosshair and the atmosphere are drawn on
+ * given, with close-up day imagery from EOX (tilenet.c) if the user turns
+ * it on; the place dots, the crosshair and the atmosphere are drawn on
  * top. Everything here is in real pixels of the globe's viewport.
  */
 #ifndef ENSO_EARTH_H
@@ -23,7 +24,18 @@ typedef struct {
 /* Opens the imagery packs (file paths or APK asset names; either may be
  * missing, and the globe is then plain) and starts the loader threads.
  * Needs a current GL context. */
-int earth_init(const char *day_pack, const char *night_pack);
+/* lines_pack: earth-lines.pack for the map lines, or NULL. cache_dir: the
+ * folder (ending in '/') for kept close-up imagery, or NULL for none. */
+int earth_init(const char *day_pack, const char *night_pack, const char *lines_pack,
+               const char *cache_dir);
+/* Sharper imagery past the packs' levels, downloaded (tilenet.h): on or off. */
+void earth_set_online(int on);
+/* Last frame: 1 if sharper imagery would have been used had it been on;
+ * 1 if any downloaded imagery was drawn (its credit must show). */
+int earth_wants_online(void);
+int earth_shows_online(void);
+/* Map lines (coasts, borders, lakes, rivers) on or off. */
+void earth_show_lines(int on);
 /* After Android has thrown the GL context away (SDL's
  * SDL_EVENT_RENDER_DEVICE_RESET): rebuilds every GL object in the new
  * context. Tiles reload as they are drawn. */
@@ -37,6 +49,8 @@ void earth_set_detail(const char *day_pack, const char *night_pack);
 void earth_trim(void);
 /* Places the Sun for this moment (seconds since 1970, UTC). */
 void earth_set_time(double unix_s);
+/* 1: daylight everywhere (no night side or city lights); 0: the real night side. */
+void earth_set_all_day(int on);
 void earth_shutdown(void);
 /* Takes the places' positions (call again after the library changes). */
 void earth_set_places(const library *lib);

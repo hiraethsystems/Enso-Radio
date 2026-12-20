@@ -4,4 +4,7 @@
     <string name="channel_playback">Playback</string>
     <string name="channel_playback_about">The station playing, with controls</string>
     <string name="stop">Stop</string>
+    <string name="tile_connecting">Connecting…</string>
+    <string name="tile_paused">Paused: %1$s</string>
+    <string name="tile_open">Tap to open</string>
 </resources>

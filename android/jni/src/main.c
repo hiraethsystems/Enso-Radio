@@ -41,12 +41,18 @@
 #include "bridge.h"
 #include "config.h"
 #include "earth.h"
+#include "fs.h"
 #include "globe_view.h"
+#include "tilenet.h"
 #include "library.h"
+#include "list_download.h"
 #include "load_report.h"
 #include "log.h"
 #include "player.h"
+#include "playlist.h"
 #include "station_source.h"
+#include "edits.h"
+#include "stations_file.h"
 #include "userlist.h"
 
 #define RING_BYTES (2 * 1024 * 1024) /* about 2 minutes at 128 kbps */
@@ -55,12 +61,27 @@
 static char *dir;           /* the data folder, ending in '/' */
 static library lib;
 static config cfg;
+/* How English names from edits.txt show (NAMES_*). */
+static int name_mode = NAMES_BOTH;
 static int cur_station = -1;
+/* Hold: the globe doesn't change the station while browsing; picking one
+ * from a list still does (and keeps holding). Stop lets go. */
+static int hold;
 static double fixed_time;   /* --time, or 0 for now */
 static const char *test_url; /* --play */
 static int paused;          /* paused by the user: cur_station resumes on play */
 static int in_background;   /* not on screen: no drawing (GL is not ours) */
 static SDL_AtomicInt lib_ready; /* the library has loaded */
+/* The library is rebuilt when the user's files change (a station added or
+ * placed, a new list). Only the main loop changes it, under the write lock;
+ * the interface's threads read it under the read lock (app_lib_read). */
+static SDL_RWLock *lib_lock;
+/* The station files are written by the interface's threads and read by
+ * the loop's reload: one at a time. */
+static SDL_Mutex *files_lock;
+/* After the next reload: a station to show (1) or play (2), by URL. */
+static char pending_url[1024];
+static int pending_action;
 static SDL_AtomicInt globe_left; /* px on the left covered by the panel */
 static size_t prebuffer_bytes = PREBUFFER_BYTES;
 
@@ -146,6 +167,7 @@ static void first_run_copy(void)
 {
     char *path = data_path("stations.txt");
     SDL_PathInfo info;
+    fs_mkdir(PATHS.import_dir);
     if (!SDL_GetPathInfo(path, &info)) {
         size_t len = 0;
         void *buf = SDL_LoadFile("stations.txt", &len);
@@ -164,27 +186,108 @@ static void first_run_copy(void)
     SDL_free(path);
 }
 
-static void load_library(void)
+/* Builds the library from stations.txt and import/ into `out`. On
+ * duplicate URLs the first one wins, so stations.txt goes first: placing
+ * an imported station hides its import entry. */
+static void build_library(library *out)
 {
-    char *path = data_path("stations.txt");
-    station_source *src = stations_file_source_new(path);
+    station_source *sources[2];
     station_list all;
     load_report rep;
     Uint64 t0 = SDL_GetTicks();
+    int i;
     station_list_init(&all);
     report_init(&rep);
-    if (src) {
-        int n = src->load(src, &all, &rep);
-        LOG("library: %d stations from %s", n, src->name);
-        station_source_destroy(src);
+    library_init(out);
+    SDL_LockMutex(files_lock);
+    sources[0] = stations_file_source_new(PATHS.stations);
+    sources[1] = playlist_dir_source_new(PATHS.import_dir, fs_list_dir);
+    for (i = 0; i < 2; i++) {
+        if (sources[i]) {
+            int n = sources[i]->load(sources[i], &all, &rep);
+            LOG("library: %d stations from %s", n, sources[i]->name);
+            station_source_destroy(sources[i]);
+        }
     }
-    if (library_build(&lib, &all, &rep) != 0)
+    {
+        /* edits.txt: the user's own names, English names, towns... */
+        size_t elen = 0;
+        char *etext = SDL_LoadFile(PATHS.edits, &elen);
+        if (etext) {
+            edit_list ed;
+            int n;
+            edits_init(&ed);
+            if (edits_parse(&ed, etext, elen, &rep) >= 0) {
+                n = edits_apply(&ed, &all, name_mode);
+                LOG("library: %d stations changed by edits.txt", n);
+            }
+            edits_free(&ed);
+            SDL_free(etext);
+        }
+    }
+    SDL_UnlockMutex(files_lock);
+    if (library_build(out, &all, &rep) != 0)
         LOG("library: out of memory while building");
-    LOG("library: %d stations, %d places, %d countries, %d genres, %d unplaced, %llu ms",
-        lib.stations.count, lib.n_places, lib.n_countries, lib.n_genres, lib.n_unplaced,
-        (unsigned long long)(SDL_GetTicks() - t0));
+    LOG("library: %d stations, %d places, %d countries, %d genres, %d unplaced, "
+        "%d errors, %d notices, %llu ms",
+        out->stations.count, out->n_places, out->n_countries, out->n_genres, out->n_unplaced,
+        rep.errors, rep.notices, (unsigned long long)(SDL_GetTicks() - t0));
+    for (i = 0; i < rep.count; i++)
+        LOG("  %s %s", rep.items[i].is_error ? "skipped:" : "note:", rep.items[i].text);
+    station_list_free(&all);
     report_free(&rep);
-    SDL_free(path);
+}
+
+static void play_station(int si);
+
+static void load_library(void)
+{
+    build_library(&lib);
+}
+
+/* Builds the library again from the files and swaps it in. Station and
+ * place indices change: the playing station is found again by its URL,
+ * and the interface is told to forget what it has cached. */
+static void reload_library(void)
+{
+    library fresh, old;
+    char url[1024] = "";
+    int was_playing = cur_station >= 0, after;
+    if (cur_station >= 0 && cur_station < lib.stations.count)
+        SDL_strlcpy(url, lib.stations.items[cur_station].url, sizeof(url));
+    build_library(&fresh);
+    SDL_LockRWLockForWriting(lib_lock);
+    old = lib;
+    lib = fresh;
+    SDL_UnlockRWLock(lib_lock);
+    library_free(&old);
+    cur_station = url[0] ? library_find_url(&lib, url) : -1;
+    if (was_playing && cur_station < 0) {
+        LOG("library: the playing station has gone from the list; stopping");
+        paused = 0;
+        hold = 0;
+        player_stop();
+    }
+    globeview_library_changed();
+    bridge_library_ready(lib.stations.count);
+    SDL_LockMutex(files_lock);
+    SDL_strlcpy(url, pending_url, sizeof(url));
+    after = pending_action;
+    pending_action = AFTER_RELOAD_NOTHING;
+    pending_url[0] = '\0';
+    SDL_UnlockMutex(files_lock);
+    if (after != AFTER_RELOAD_NOTHING && url[0]) {
+        int si = library_find_url(&lib, url);
+        if (si >= 0) {
+            if (after == AFTER_RELOAD_PLAY) {
+                paused = 0;
+                test_url = NULL;
+                play_station(si);
+            }
+            if (lib.stations.items[si].place >= 0)
+                globeview_show_place(lib.stations.items[si].place, 0);
+        }
+    }
 }
 
 static void load_config(void)
@@ -246,9 +349,37 @@ static void save_list(const userlist *l, const char *name, const char *header)
     SDL_free(path);
 }
 
-const library *app_library(void)
+const library *app_lib_read(void)
 {
-    return SDL_GetAtomicInt(&lib_ready) ? &lib : NULL;
+    if (!SDL_GetAtomicInt(&lib_ready))
+        return NULL;
+    SDL_LockRWLockForReading(lib_lock);
+    return &lib;
+}
+
+void app_files_lock(void)
+{
+    SDL_LockMutex(files_lock);
+}
+
+void app_files_unlock(void)
+{
+    SDL_UnlockMutex(files_lock);
+}
+
+void app_request_reload(const char *url, int after)
+{
+    SDL_LockMutex(files_lock);
+    SDL_strlcpy(pending_url, url ? url : "", sizeof(pending_url));
+    pending_action = url ? after : AFTER_RELOAD_NOTHING;
+    SDL_UnlockMutex(files_lock);
+    app_command(CMD_RELOAD, 0);
+}
+
+void app_lib_done(const library *l)
+{
+    if (l)
+        SDL_UnlockRWLock(lib_lock);
 }
 
 void app_set_globe_left(int px)
@@ -259,16 +390,18 @@ void app_set_globe_left(int px)
 int app_list(int which, int *out, int max)
 {
     const userlist *l = which ? &recent : &favs;
+    const library *rl = app_lib_read();
     int i, n = 0;
-    if (!app_library())
+    if (!rl)
         return 0;
     SDL_LockMutex(lists_lock);
     for (i = 0; i < l->count && n < max; i++) {
-        int si = library_find_url(&lib, l->urls[i]);
+        int si = library_find_url(rl, l->urls[i]);
         if (si >= 0)
             out[n++] = si;
     }
     SDL_UnlockMutex(lists_lock);
+    app_lib_done(rl);
     return n;
 }
 
@@ -283,25 +416,29 @@ int app_list_count(int which)
 
 int app_is_favourite(int si)
 {
-    int r;
-    if (!app_library() || si < 0 || si >= lib.stations.count)
-        return 0;
-    SDL_LockMutex(lists_lock);
-    r = userlist_index(&favs, lib.stations.items[si].url) >= 0;
-    SDL_UnlockMutex(lists_lock);
+    int r = 0;
+    const library *rl = app_lib_read();
+    if (rl && si >= 0 && si < rl->stations.count) {
+        SDL_LockMutex(lists_lock);
+        r = userlist_index(&favs, rl->stations.items[si].url) >= 0;
+        SDL_UnlockMutex(lists_lock);
+    }
+    app_lib_done(rl);
     return r;
 }
 
 int app_toggle_favourite(int si)
 {
-    int r;
-    if (!app_library() || si < 0 || si >= lib.stations.count)
-        return 0;
-    SDL_LockMutex(lists_lock);
-    r = userlist_toggle(&favs, lib.stations.items[si].url);
-    save_list(&favs, "favourites.txt", FAVOURITES_HEADER);
-    SDL_UnlockMutex(lists_lock);
-    LOG("favourites: %s %s", r ? "added" : "removed", lib.stations.items[si].name);
+    int r = 0;
+    const library *rl = app_lib_read();
+    if (rl && si >= 0 && si < rl->stations.count) {
+        SDL_LockMutex(lists_lock);
+        r = userlist_toggle(&favs, rl->stations.items[si].url);
+        save_list(&favs, "favourites.txt", FAVOURITES_HEADER);
+        SDL_UnlockMutex(lists_lock);
+        LOG("favourites: %s %s", r ? "added" : "removed", rl->stations.items[si].name);
+    }
+    app_lib_done(rl);
     return r;
 }
 
@@ -323,6 +460,34 @@ static void play_station(int si)
 static int playing_station(void)
 {
     return cur_station;
+}
+
+static int station_held(void)
+{
+    return hold;
+}
+
+/* Random Place: a place with stations, turned to; one of its stations
+ * plays, unless a station is held. */
+static void random_place(void)
+{
+    int tries, p = -1;
+    for (tries = 0; tries < 100 && lib.n_places > 0; tries++) {
+        int k = SDL_rand(lib.n_places);
+        if (lib.places[k].n_stations > 0) {
+            p = k;
+            break;
+        }
+    }
+    if (p < 0)
+        return;
+    LOG("command: random place %s, %s", lib.places[p].name, lib.places[p].country);
+    globeview_show_place(p, 0);
+    if (!hold) {
+        paused = 0;
+        test_url = NULL;
+        play_station(lib.places[p].stations[SDL_rand(lib.places[p].n_stations)]);
+    }
 }
 
 /* From any thread (Playback.kt, on Android's main thread): queue a command
@@ -420,6 +585,7 @@ static void command(int cmd, int arg)
     case CMD_STOP:
         LOG("command: stop");
         paused = 0;
+        hold = 0;
         cur_station = -1;
         test_url = NULL;
         player_stop();
@@ -451,6 +617,15 @@ static void command(int cmd, int arg)
             globeview_show_place(arg, 1);
         }
         break;
+    case CMD_EVEN_VOLUME:
+        player_set_even_volume(arg);
+        config_set_int(&cfg, "player", "even_volume", arg != 0);
+        LOG("command: even volume %s", arg ? "on" : "off");
+        break;
+    case CMD_VOLUME:
+        player_set_volume(arg);
+        LOG("command: volume %d", arg);
+        break;
     case CMD_PREBUFFER:
         if (arg >= CONFIG_PREBUFFER_KB_MIN && arg <= CONFIG_PREBUFFER_KB_MAX) {
             prebuffer_bytes = (size_t)arg * 1024;
@@ -459,9 +634,58 @@ static void command(int cmd, int arg)
             LOG("command: prebuffer %d KB", arg);
         }
         break;
+    case CMD_HOLD:
+        hold = arg && cur_station >= 0;
+        LOG("command: %s", hold ? "hold the station" : "let go of the station");
+        break;
+    case CMD_AUTO_PLAY:
+        globeview_set_auto_play(arg != 0);
+        LOG("command: auto-play %s", arg ? "on" : "off");
+        break;
+    case CMD_RANDOM:
+        random_place();
+        break;
+    case CMD_MAP_LINES:
+    case CMD_MAP_NAMES:
+        globeview_set_map(cmd == CMD_MAP_LINES ? arg != 0 : -1, cmd == CMD_MAP_NAMES ? arg != 0 : -1);
+        LOG("command: map %s %s", cmd == CMD_MAP_LINES ? "lines" : "names", arg ? "on" : "off");
+        break;
+    case CMD_ONLINE_IMAGERY:
+        globeview_set_online(arg != 0);
+        LOG("command: sharper imagery %s", arg ? "on" : "off");
+        break;
+    case CMD_IMAGERY_MB:
+        globeview_set_keep_mb(arg);
+        LOG("command: keep at most %d MB of imagery", arg);
+        break;
+    case CMD_IMAGERY_CLEAR:
+        tilenet_clear();
+        LOG("command: delete the kept imagery");
+        break;
+    case CMD_SHOW_PLAYING:
+        LOG("command: back to the playing station");
+        globeview_show_playing();
+        break;
+    case CMD_ALL_DAY:
+        earth_set_all_day(arg != 0);
+        config_set_int(&cfg, "globe", "all_day", arg != 0);
+        LOG("command: %s", arg ? "daylight everywhere" : "day and night");
+        break;
     case CMD_GLOBE_DETAIL:
         LOG("command: globe detail");
         load_globe_detail();
+        break;
+    case CMD_NAMES:
+        if (arg < NAMES_ORIGINAL || arg > NAMES_ENGLISH || arg == name_mode)
+            break;
+        name_mode = arg;
+        config_set_int(&cfg, "stations", "names", arg);
+        LOG("command: names %d", arg);
+        reload_library();
+        break;
+    case CMD_RELOAD:
+        LOG("command: reload the station list");
+        reload_library();
         break;
     default:
         break;
@@ -714,7 +938,10 @@ int main(int argc, char *argv[])
     }
     cmd_lock = SDL_CreateMutex();
     lists_lock = SDL_CreateMutex();
+    files_lock = SDL_CreateMutex();
+    lib_lock = SDL_CreateRWLock();
     dir = data_dir();
+    fs_set_dir(dir);
     open_log();
     LOG("Ensō Radio %s (build %s), Android (API %d), SDL %d.%d.%d, data in %s", ENSO_VERSION,
         ENSO_BUILD, SDL_GetAndroidSDKVersion(), SDL_VERSIONNUM_MAJOR(SDL_GetVersion()),
@@ -752,18 +979,24 @@ int main(int argc, char *argv[])
     SDL_GL_SetSwapInterval(1);
 
     load_config();
+    name_mode = config_get_int(&cfg, "stations", "names", NAMES_BOTH, NAMES_ORIGINAL, NAMES_ENGLISH);
+    player_set_even_volume(config_get_int(&cfg, "player", "even_volume", 0, 0, 1));
     prebuffer_bytes = (size_t)config_get_int(&cfg, "player", "prebuffer_kb",
                                              CONFIG_PREBUFFER_KB_DEFAULT, CONFIG_PREBUFFER_KB_MIN,
                                              CONFIG_PREBUFFER_KB_MAX) * 1024;
+    earth_set_all_day(config_get_int(&cfg, "globe", "all_day", 0, 0, 1));
     first_run_copy();
     load_library();
     load_list(&favs, "favourites.txt");
     load_list(&recent, "recent.txt");
     LOG("lists: %d favourites, %d recent", favs.count, recent.count);
+    SDL_zero(hooks);
     hooks.play = play_station;
     hooks.playing = playing_station;
     hooks.label = bridge_globe_label;
     hooks.tick = bridge_haptic_tick;
+    hooks.held = station_held;
+    hooks.imagery = bridge_globe_imagery;
     globeview_init(&lib, &cfg, &hooks, "earth-day.pack", "earth-night.pack");
     load_globe_detail();
     SDL_AddEventWatch(lifecycle, NULL);
@@ -886,6 +1119,7 @@ int main(int argc, char *argv[])
         test_url = NULL;
         report_playback(&idle);
     }
+    list_download_shutdown();
     curl_global_cleanup();
     globeview_shutdown();
     SDL_SetAtomicInt(&lib_ready, 0);

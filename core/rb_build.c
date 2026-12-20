@@ -71,6 +71,171 @@ static const char *const SKIP_FEATURES[] = { "PPLX", "PPLH", "PPLQ", "PPLW", "PP
 #define UK_TOWN_KM 60.0
 #define TERRITORY_TOWN_KM 15.0
 static const double CRIMEA_BOX[4] = { 44.3, 32.4, 46.2, 36.65 };
+/* Occupied territory: see the script's comments on OCCUPIED_FROM, TOWN_NAMES and
+ * the rest. Generated from tools/rb_to_stations.py: keep in step with it. */
+/* { listed country, occupied country, its admin1 codes (" "-separated, "" for all) } */
+static const char *const OCCUPIED_FROM[][3] = {
+    { "RU", "UA", "05 08 11 14 20 26" },
+    { "RU", "GE", "02 73" },
+    { "RU", "MD", "58" },
+    { "TR", "CY", "01 02 04" },
+    { "IL", "PS", "" },
+    { "IL", "SY", "03" },
+    { "MA", "EH", "" },
+};
+/* { words, country, town } */
+static const char *const OCCUPIED_WORDS[][3] = {
+    { "krym", "UA", "Simferopol" },
+    { "\u043a\u0440\u044b\u043c", "UA", "Simferopol" },
+    { "crimea", "UA", "Simferopol" },
+    { "dnr", "UA", "Donetsk" },
+    { "\u0434\u043d\u0440", "UA", "Donetsk" },
+    { "lnr", "UA", "Luhansk" },
+    { "\u043b\u043d\u0440", "UA", "Luhansk" },
+    { "abkhazia", "GE", "Sokhumi" },
+    { "\u0430\u0431\u0445\u0430\u0437\u0438\u044f", "GE", "Sokhumi" },
+    { "\u0430\u04a7\u0441\u043d\u044b", "GE", "Sokhumi" },
+    { "apsny", "GE", "Sokhumi" },
+    { "south ossetia", "GE", "Ts\u2019khinvali" },
+    { "\u044e\u0436\u043d\u0430\u044f \u043e\u0441\u0435\u0442\u0438\u044f", "GE", "Ts\u2019khinvali" },
+    { "transnistria", "MD", "Tiraspol" },
+    { "pridnestrovie", "MD", "Tiraspol" },
+    { "\u043f\u0440\u0438\u0434\u043d\u0435\u0441\u0442\u0440\u043e\u0432\u044c\u0435", "MD", "Tiraspol" },
+    { "\u043f\u043c\u0440", "MD", "Tiraspol" },
+    { "kktc", "CY", "Nicosia" },
+    { "kibris", "CY", "Nicosia" },
+    { "palestine", "PS", "Ramallah" },
+    { "\u0641\u0644\u0633\u0637\u064a\u0646", "PS", "Ramallah" },
+    { "west bank", "PS", "Ramallah" },
+    { "gaza", "PS", "Gaza" },
+    { "\u063a\u0632\u0629", "PS", "Gaza" },
+    { "golan", "SY", "Majdal Shams" },
+    { "\u05d2\u05d5\u05dc\u05df", "SY", "Majdal Shams" },
+    { "western sahara", "EH", "Laayoune" },
+    { "sahara occidental", "EH", "Laayoune" },
+    { "sahrawi", "EH", "Laayoune" },
+};
+static const char *const TERRITORY_ADMIN1[][3] = {
+    { "CN", "14", "Tibet" },
+    { "CN", "13", "East Turkestan" },
+    { "ID", "36", "West Papua" },
+    { "ID", "39", "West Papua" },
+    { "ID", "PD", "West Papua" },
+    { "ID", "PT", "West Papua" },
+    { "ID", "PE", "West Papua" },
+    { "ID", "PS", "West Papua" },
+};
+static const char *const TERRITORY_COUNTRY[][2] = {
+    { "EH", "Western Sahara" },
+};
+#define TERRITORY_FAR_KM 60.0
+/* { country, admin1, GeoNames name, the name it goes by ("": none) } */
+static const char *const TOWN_NAMES[][4] = {
+    { "CN", "14", "Ch\u00e9nggu\u0101n Q\u016b", "" },
+    { "CN", "14", "Bayi", "" },
+    { "CN", "14", "Luobuqiongzi", "" },
+    { "CN", "14", "Ritu", "" },
+    { "CN", "14", "Doilungd\u00eaq\u00ean", "T\u00f6lung Dechen" },
+    { "CN", "14", "Qamdo", "Chamdo" },
+    { "CN", "14", "Xigaz\u00ea", "Shigatse" },
+    { "CN", "14", "D\u00eaq\u00ean", "Dechen" },
+    { "CN", "14", "Lh\u00fcnzhub", "Lhundrub" },
+    { "CN", "14", "Maizhokunggar", "Meldro Gungkar" },
+    { "CN", "14", "Damxung", "Damshung" },
+    { "CN", "14", "Quxu", "Chushur" },
+    { "CN", "14", "Dagz\u00ea", "Taktse" },
+    { "CN", "14", "Nagqu", "Nagchu" },
+    { "CN", "14", "Ny\u00eamo", "Nyemo" },
+    { "CN", "14", "Jiangzi", "Gyantse" },
+    { "CN", "14", "Burang", "Purang" },
+    { "CN", "14", "Motuo", "Metok" },
+    { "CN", "14", "Sajia", "Sakya" },
+    { "CN", "14", "X\u00eagar", "Shelkar" },
+    { "CN", "14", "Mainling", "Menling" },
+    { "CN", "14", "Dingqing", "Tengchen" },
+    { "CN", "14", "Biru", "Driru" },
+    { "CN", "14", "Gangba", "Khampa" },
+    { "CN", "14", "Nangxian", "Nang" },
+    { "CN", "14", "Konggar", "Gongkar" },
+    { "CN", "13", "\u00dcr\u00fcmqi", "\u00dcr\u00fcmchi" },
+    { "CN", "13", "Shihezi", "Shixenze" },
+    { "CN", "13", "Huocheng", "Qorghas" },
+    { "CN", "13", "Xinyuan", "K\u00fcnes" },
+    { "CN", "13", "Hami", "Qumul" },
+    { "CN", "13", "Bole", "Bortala" },
+    { "CN", "13", "Changji", "Sanji" },
+    { "CN", "13", "Tacheng", "Ch\u00f6chek" },
+    { "CN", "13", "Shache", "Yarkand" },
+    { "CN", "13", "Wensu", "Onsu" },
+    { "CN", "13", "Wusu", "Shixo" },
+    { "CN", "13", "Emin", "Dorbiljin" },
+    { "CN", "13", "Zepu", "Poskam" },
+    { "CN", "13", "Luntai", "B\u00fcg\u00fcr" },
+    { "CN", "13", "Yanqi", "Qarashahr" },
+    { "CN", "13", "Hotan", "Khotan" },
+    { "CN", "13", "Kuqa", "Kucha" },
+    { "CN", "13", "Kageleke", "Qaghiliq" },
+    { "CN", "13", "Yuli", "Lopnur" },
+    { "CN", "13", "Bohu", "Baghrash" },
+    { "CN", "13", "Fuyun", "Koktokay" },
+    { "CN", "14", "Zongga", "Dzongka" },
+    { "CN", "13", "Jinshanlu", "" },
+    { "CN", "13", "Xincheng", "" },
+    { "CN", "13", "Xininglu", "" },
+    { "CN", "13", "Sandaohezi", "" },
+    { "CN", "13", "Baijiantan", "" },
+    { "CN", "13", "Yining", "" },
+    { "ID", "36", "Jayapura", "Port Numbay" },
+    { "EH", "", "Laayoune", "El Aai\u00fan" },
+    { "GE", "02", "Stantsiya Novyy Afon", "Akhali Atoni" },
+    { "MD", "58", "Hryhoriopol", "Grigoriopol" },
+    { "UA", "20", "Frontovoye", "Frontove" },
+};
+static const char *const SETTLEMENTS[][2] = {
+    { "IL", "Ariel" },
+    { "IL", "Beit Horon" },
+    { "IL", "Dolev" },
+    { "IL", "Giv'on HaHadasha" },
+    { "IL", "Hashmonaim" },
+    { "IL", "H\u0331ispin" },
+    { "IL", "Kfar NaOranim" },
+    { "IL", "Modiin Ilit" },
+    { "IL", "Na'ale" },
+    { "IL", "Nili" },
+    { "IL", "Revava" },
+    { "IL", "Talmon" },
+    { "IL", "Tel Qatsir" },
+    { "PS", "Beit El" },
+    { "PS", "Ganei Modi'in" },
+    { "PS", "Givat Zeev" },
+    { "PS", "Itamar" },
+    { "PS", "Karney Shomron" },
+    { "PS", "Oranit" },
+};
+static const char *const NEAREST_TOWN_COUNTRIES[] = { "PS" };
+#define EAST_JERUSALEM_NAME "East Jerusalem"
+static const double EAST_JERUSALEM[][2] = {
+    { 31.8090, 35.1800 }, { 31.8250, 35.1840 }, { 31.8270, 35.1900 }, { 31.8260, 35.1970 },
+    { 31.8190, 35.2130 }, { 31.8240, 35.2160 }, { 31.8290, 35.2540 }, { 31.8260, 35.2650 },
+    { 31.8120, 35.2560 }, { 31.7930, 35.2600 }, { 31.7700, 35.2530 }, { 31.7490, 35.2630 },
+    { 31.7420, 35.2580 }, { 31.7220, 35.2460 }, { 31.7180, 35.2220 }, { 31.7270, 35.1850 },
+    { 31.7450, 35.1850 }, { 31.7520, 35.2050 }, { 31.7490, 35.2180 }, { 31.7550, 35.2320 },
+    { 31.7650, 35.2310 }, { 31.7720, 35.2280 }, { 31.7780, 35.2265 }, { 31.7890, 35.2245 },
+    { 31.7950, 35.2210 }, { 31.8000, 35.2120 }, { 31.8020, 35.1960 },
+};
+static const double GOLAN[][2] = {
+    { 33.2400, 35.6040 }, { 33.2490, 35.6350 }, { 33.2470, 35.6660 }, { 33.2360, 35.6600 },
+    { 33.2130, 35.6610 }, { 33.1500, 35.6720 }, { 33.0770, 35.6370 }, { 33.0520, 35.6340 },
+    { 33.0500, 35.6210 }, { 33.0180, 35.5880 }, { 32.9840, 35.6200 }, { 32.9210, 35.6150 },
+    { 32.9090, 35.6020 }, { 32.8750, 35.6380 }, { 32.8650, 35.6410 }, { 32.7940, 35.6350 },
+    { 32.7720, 35.6410 }, { 32.7690, 35.6350 }, { 32.7520, 35.6340 }, { 32.7070, 35.5950 },
+    { 32.6820, 35.6120 }, { 32.7440, 35.7580 }, { 32.8280, 35.8340 }, { 32.8540, 35.8420 },
+    { 32.8660, 35.8380 }, { 32.8960, 35.8500 }, { 32.9450, 35.8880 }, { 32.9900, 35.8590 },
+    { 33.0850, 35.8460 }, { 33.0990, 35.8490 }, { 33.1120, 35.8110 }, { 33.1270, 35.8110 },
+    { 33.1610, 35.8330 }, { 33.1900, 35.8300 }, { 33.2020, 35.8080 }, { 33.2480, 35.8040 },
+    { 33.2730, 35.7690 }, { 33.3120, 35.8020 }, { 33.3340, 35.7640 }, { 33.3600, 35.8100 },
+    { 33.4070, 35.8210 },
+};
 #define GAZA_MAX_LON 34.6
 /* Stations without coordinates (see the script's comment on COUNTRY_WIDE). */
 #define COUNTRY_WIDE "Country-wide"
@@ -181,6 +346,38 @@ static const char *const REGION_ALIASES[][3] = {
     { "CN", "peking", "22" },
     { "CN", "inner mongolia", "20" },
     { "CN", "nei mongol", "20" },
+    { "CN", "xizang", "14" },
+    { "CN", "\u5b89\u5fbd", "01" },
+    { "CN", "\u6d59\u6c5f", "02" },
+    { "CN", "\u6c5f\u897f", "03" },
+    { "CN", "\u6c5f\u82cf", "04" },
+    { "CN", "\u5409\u6797", "05" },
+    { "CN", "\u9752\u6d77", "06" },
+    { "CN", "\u798f\u5efa", "07" },
+    { "CN", "\u9ed1\u9f99\u6c5f", "08" },
+    { "CN", "\u6cb3\u5357", "09" },
+    { "CN", "\u6cb3\u5317", "10" },
+    { "CN", "\u6e56\u5357", "11" },
+    { "CN", "\u6e56\u5317", "12" },
+    { "CN", "\u65b0\u7586", "13" },
+    { "CN", "\u897f\u85cf", "14" },
+    { "CN", "\u7518\u8083", "15" },
+    { "CN", "\u5e7f\u897f", "16" },
+    { "CN", "\u8d35\u5dde", "18" },
+    { "CN", "\u8fbd\u5b81", "19" },
+    { "CN", "\u5185\u8499\u53e4", "20" },
+    { "CN", "\u5b81\u590f", "21" },
+    { "CN", "\u5317\u4eac", "22" },
+    { "CN", "\u4e0a\u6d77", "23" },
+    { "CN", "\u5c71\u897f", "24" },
+    { "CN", "\u5c71\u4e1c", "25" },
+    { "CN", "\u9655\u897f", "26" },
+    { "CN", "\u5929\u6d25", "28" },
+    { "CN", "\u4e91\u5357", "29" },
+    { "CN", "\u5e7f\u4e1c", "30" },
+    { "CN", "\u6d77\u5357", "31" },
+    { "CN", "\u56db\u5ddd", "32" },
+    { "CN", "\u91cd\u5e86", "33" },
     { "DE", "bayern", "02" },
     { "DE", "hessen", "05" },
     { "DE", "nordrhein westfalen", "07" },
@@ -336,15 +533,20 @@ static const char *const GB_AREAS[][2] = {
     { "east yorkshire", "Hull" },
 };
 static const char *const TOWN_STOPWORDS[] = {
-    "bath", "best", "capital", "central", "classic", "deal",
-    "eden", "energy", "esperanza", "fe", "florence", "gold",
-    "good", "harmony", "heart", "hit", "hits", "hope",
-    "hyde", "independence", "jazz", "kiss", "liberty", "love",
-    "magic", "march", "mix", "mobile", "music", "nice",
-    "normal", "nova", "orange", "paradise", "paz", "phoenix",
-    "radio", "reading", "rio", "rock", "sale", "salsa",
-    "san", "santa", "smooth", "spring", "star", "sun",
-    "surprise", "top", "union", "unity", "victoria", "vida",
+    "bath", "best", "capital", "central", "classic", "deal", "eden", "energy",
+    "esperanza", "fe", "florence", "gold", "good", "harmony", "heart", "hit",
+    "hits", "hope", "hyde", "independence", "jazz", "kiss", "liberty", "love",
+    "magic", "march", "mix", "mobile", "music", "nice", "normal", "nova",
+    "orange", "paradise", "paz", "phoenix", "radio", "reading", "rio", "rock",
+    "sale", "salsa", "san", "santa", "smooth", "spring", "star", "sun",
+    "surprise", "top", "union", "unity", "victoria", "vida", "\u4e09\u89d2",
+    "\u4e1c\u65b9", "\u4e2d\u534e", "\u4e2d\u56fd", "\u4e2d\u592e",
+    "\u4e2d\u5fc3", "\u4ea4\u901a", "\u4eba\u6c11", "\u5149\u660e",
+    "\u534e\u590f", "\u548c\u5e73", "\u56fd\u9645", "\u57ce\u5e02",
+    "\u590d\u5174", "\u592a\u9633", "\u5e78\u798f", "\u6587\u5316",
+    "\u65b0\u534e", "\u65b0\u57ce", "\u65b0\u95fb", "\u6c11\u65cf",
+    "\u751f\u6d3b", "\u7ecf\u6d4e", "\u90fd\u5e02", "\u91d1\u878d",
+    "\u957f\u6c5f", "\u9752\u5e74", "\u97f3\u4e50", "\u9ec4\u6cb3",
 };
 static const char *const REGION_GENERIC[] = {
     "and", "capital", "center", "central", "centre", "city",
@@ -1061,6 +1263,7 @@ typedef struct {
     long pop;
     char admin1[24];
     char is_seat; /* PPLA or PPLC: a region's capital */
+    const char *shown; /* the name it goes by: name, a TOWN_NAMES name, or "" */
 } city;
 
 #define GRID_ROWS 181 /* floor(lat) -90..90 */
@@ -1225,6 +1428,52 @@ static int split_tabs(char *line, char **f, int max)
     return n;
 }
 
+/* A Han (Chinese, kanji) character: is_han(). */
+static int is_han(uint32_t c)
+{
+    return (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x4e00 && c <= 0x9fff) ||
+           (c >= 0xf900 && c <= 0xfaff);
+}
+
+/* A town's name is long enough to look up: three characters, or two Han. */
+static int key_long_enough(const ustr *k)
+{
+    return k->n >= 3 || (k->n == 2 && is_han(k->c[0]) && is_han(k->c[1]));
+}
+
+/* shown_name(): "" for Israeli settlements and the places TOWN_NAMES drops. */
+static const char *shown_name(const char *cc, const char *admin1, const char *name,
+                              const char *feature)
+{
+    size_t i;
+    if (!strcmp(feature, "STLMT"))
+        return "";
+    for (i = 0; i < sizeof(SETTLEMENTS) / sizeof(SETTLEMENTS[0]); i++)
+        if (!strcmp(cc, SETTLEMENTS[i][0]) && !strcmp(name, SETTLEMENTS[i][1]))
+            return "";
+    for (i = 0; i < sizeof(TOWN_NAMES) / sizeof(TOWN_NAMES[0]); i++)
+        if (!strcmp(cc, TOWN_NAMES[i][0]) && !strcmp(admin1, TOWN_NAMES[i][1]) &&
+            !strcmp(name, TOWN_NAMES[i][2]))
+            return TOWN_NAMES[i][3];
+    return name;
+}
+
+/* The script's in_ring(): whether (lat, lon) is inside a ring of (lat, lon). */
+static int in_latlon_ring(double lat, double lon, const double (*ring)[2], size_t n)
+{
+    int inside = 0;
+    size_t i, j = n - 1;
+    for (i = 0; i < n; i++) {
+        double ya = ring[i][0], xa = ring[i][1], yb = ring[j][0], xb = ring[j][1];
+        if ((ya > lat) != (yb > lat) && lon < xa + (lat - ya) * (xb - xa) / (yb - ya))
+            inside = !inside;
+        j = i;
+    }
+    return inside;
+}
+#define IN_RING(lat, lon, r) in_latlon_ring(lat, lon, r, sizeof(r) / sizeof(r[0]))
+static int in_list(const char *const *list, size_t n, const char *s);
+
 long rb_geo_load_cities(rb_geo *g, const char *text, size_t n)
 {
     size_t pos = 0;
@@ -1300,6 +1549,7 @@ long rb_geo_load_cities(rb_geo *g, const char *text, size_t n)
         snprintf(c->cc, sizeof(c->cc), "%s", f[8]);
         c->pop = pop;
         snprintf(c->admin1, sizeof(c->admin1), "%s", f[10]);
+        c->shown = shown_name(c->cc, c->admin1, c->name ? c->name : "", f[7]);
         {
             cell *cl = grid_cell(g, (long)floor(lat), (long)floor(lon));
             if (cl)
@@ -1319,7 +1569,7 @@ long rb_geo_load_cities(rb_geo *g, const char *text, size_t n)
             int cur;
             ustr_copy(&k, nm);
             rfold(&k);
-            if (k.n < 3)
+            if (!key_long_enough(&k))
                 continue;
             name_key(key, sizeof(key), c->cc, &k);
             if (!strmap_get(&g->towns, key, &cur) || pop > g->cities[cur].pop)
@@ -1334,7 +1584,7 @@ long rb_geo_load_cities(rb_geo *g, const char *text, size_t n)
                 ustr_set_utf8(&k, a, al);
                 clean_u(&k, 60);
                 rfold(&k);
-                if (k.n >= 3) {
+                if (key_long_enough(&k)) {
                     name_key(key, sizeof(key), c->cc, &k);
                     if (!strmap_get(&g->towns, key, &cur) || pop > g->cities[cur].pop)
                         strmap_put(&g->towns, key, (int)idx);
@@ -1660,8 +1910,48 @@ static int territory(rb_geo *g, double lat, double lon, char *cc_out, const char
     int town;
     const char *cc;
     size_t i;
+    int named;
+    if (IN_RING(lat, lon, EAST_JERUSALEM)) {
+        strcpy(cc_out, "PS");
+        *label = "Occupied West Bank";
+        return 1;
+    }
+    if (IN_RING(lat, lon, GOLAN)) {
+        strcpy(cc_out, "SY");
+        *label = "Syria";
+        return 1;
+    }
     within(g, lat, lon, TERRITORY_TOWN_KM, &l);
     town = nearest_of(g, &l, NULL);
+    named = town;
+    if (named < 0) {
+        found_list far = { NULL, 0, 0 };
+        within(g, lat, lon, TERRITORY_FAR_KM, &far);
+        named = nearest_of(g, &far, NULL);
+        free(far.f);
+        if (named >= 0 && g->has_borders) {
+            const char *b = border_at(g, lat, lon);
+            if (b && strcmp(b, g->cities[named].cc) != 0)
+                named = -1; /* across a border */
+        }
+    }
+    if (named >= 0) {
+        const city *nc = &g->cities[named];
+        for (i = 0; i < sizeof(TERRITORY_ADMIN1) / sizeof(TERRITORY_ADMIN1[0]); i++)
+            if (!strcmp(nc->cc, TERRITORY_ADMIN1[i][0]) && !strcmp(nc->admin1, TERRITORY_ADMIN1[i][1])) {
+                strcpy(cc_out, nc->cc);
+                *label = TERRITORY_ADMIN1[i][2];
+                free(l.f);
+                return 1;
+            }
+        for (i = 0; i < sizeof(TERRITORY_COUNTRY) / sizeof(TERRITORY_COUNTRY[0]); i++)
+            if (!strcmp(nc->cc, TERRITORY_COUNTRY[i][0])) {
+                strcpy(cc_out, nc->cc);
+                *label = TERRITORY_COUNTRY[i][1];
+                free(l.f);
+                return 1;
+            }
+    }
     if (town >= 0) {
         cc = g->cities[town].cc;
     } else {
@@ -1910,17 +2200,20 @@ static int nearest_city(rb_geo *g, double lat, double lon, double max_km, const 
 {
     found_list l = { NULL, 0, 0 };
     size_t i;
-    int same = 0, best = -1;
+    int same = 0, best = -1, nearest_only;
     double bd = 0;
     within(g, lat, lon, max_km, &l);
     if (cc && *cc)
         for (i = 0; i < l.n; i++)
             if (!strcmp(g->cities[l.f[i].c].cc, cc))
                 same = 1;
-    /* Within BIG_CITY_KM, the most populous (then the nearest) wins. */
-    for (i = 0; i < l.n; i++) {
+    nearest_only = cc && in_list(NEAREST_TOWN_COUNTRIES,
+                                 sizeof(NEAREST_TOWN_COUNTRIES) / sizeof(NEAREST_TOWN_COUNTRIES[0]), cc);
+    /* Within BIG_CITY_KM, the most populous (then the nearest) wins. Places
+     * that never name one (settlements) are left out. */
+    for (i = 0; i < l.n && !nearest_only; i++) {
         const city *c = &g->cities[l.f[i].c];
-        if (same && strcmp(c->cc, cc) != 0)
+        if ((same && strcmp(c->cc, cc) != 0) || !c->shown[0])
             continue;
         if (l.f[i].d <= BIG_CITY_KM &&
             (best < 0 || c->pop > g->cities[best].pop ||
@@ -1932,7 +2225,7 @@ static int nearest_city(rb_geo *g, double lat, double lon, double max_km, const 
     if (best < 0) {
         for (i = 0; i < l.n; i++) {
             const city *c = &g->cities[l.f[i].c];
-            if (same && strcmp(c->cc, cc) != 0)
+            if ((same && strcmp(c->cc, cc) != 0) || !c->shown[0])
                 continue;
             if (best < 0 || l.f[i].d < bd) {
                 best = l.f[i].c;
@@ -2223,10 +2516,74 @@ static char *words_key(const words *w, size_t start, size_t len, size_t *cps)
 
 /* Cities.town_in_name(): a town of NOCOORD_TOWN_POP or more in cc (and in
  * region admin1, if given) named in text. Returns the city or -1. */
+/* Cities.han_scan(): Chinese and Japanese names have no spaces between
+ * words. Returns the first town of NOCOORD_TOWN_POP or more named in text's
+ * runs of Han characters, or -1; *region gets the first region named, or
+ * stays NULL. Longest match first at each place; a region's characters
+ * aren't read again. */
+static int han_scan(const rb_geo *g, const ustr *text, const char *cc, const char **region)
+{
+    size_t rs = 0, i;
+    int town = -1;
+    ustr k;
+    ustr_init(&k);
+    while (rs < text->n && town < 0) {
+        size_t re;
+        while (rs < text->n && !is_han(text->c[rs]))
+            rs++;
+        re = rs;
+        while (re < text->n && is_han(text->c[re]))
+            re++;
+        for (i = rs; i + 1 < re && town < 0; i++) {
+            size_t n = re - i < 6 ? re - i : 6;
+            for (; n >= 2; n--) {
+                size_t j;
+                char *key;
+                const char *code;
+                int t;
+                ustr_clear(&k);
+                for (j = 0; j < n; j++)
+                    ustr_push(&k, text->c[i + j]);
+                rfold(&k);
+                key = ustr_utf8(&k);
+                if (!key)
+                    continue;
+                if (in_list(TOWN_STOPWORDS, sizeof(TOWN_STOPWORDS) / sizeof(TOWN_STOPWORDS[0]), key)) {
+                    free(key);
+                    continue;
+                }
+                t = town_get(g, cc, key);
+                if (t >= 0 && g->cities[t].pop >= NOCOORD_TOWN_POP) {
+                    town = t;
+                    free(key);
+                    break;
+                }
+                code = region_get(g, cc, key);
+                free(key);
+                if (code) {
+                    if (!*region)
+                        *region = code;
+                    i += n - 1;
+                    break;
+                }
+            }
+        }
+        rs = re;
+    }
+    ustr_free(&k);
+    return town;
+}
+
 static int town_in_name(const rb_geo *g, const ustr *text, const char *cc, const char *admin1)
 {
     words w;
     int nlen, hit = -1;
+    {
+        const char *reg = NULL;
+        int t = han_scan(g, text, cc, &reg);
+        if (t >= 0 && (!admin1 || !admin1[0] || !strcmp(g->cities[t].admin1, admin1)))
+            return t;
+    }
     words_of(text, &w);
     for (nlen = 3; nlen >= 1 && hit < 0; nlen--) {
         size_t st;
@@ -2255,6 +2612,12 @@ static int region_in_text(const rb_geo *g, const ustr *text, const char *cc,
 {
     words w;
     int nlen, hit = -1;
+    {
+        const char *reg = NULL;
+        han_scan(g, text, cc, &reg);
+        if (reg)
+            return seat_get(g, cc, reg);
+    }
     words_of(text, &w);
     for (nlen = 4; nlen >= 1 && hit < 0; nlen--) {
         size_t st;
@@ -2566,9 +2929,68 @@ static int hosts_meet(char a[2][256], char b[2][256])
     return 0;
 }
 
+/* Radio Browser gives many stations their country's middle as a position:
+ * a position PLACEHOLDER_MIN or more stations share exactly, with no town
+ * within the city distance, is a placeholder and counts as none. */
+#define PLACEHOLDER_MIN 5
+#define PLACEHOLDER_NOTE "(Radio Browser's position is a placeholder many stations share)"
+
+typedef struct {
+    double lat, lon;
+} latlon;
+
+static int latlon_cmp(const void *a, const void *b)
+{
+    const latlon *x = (const latlon *)a, *y = (const latlon *)b;
+    if (x->lat != y->lat)
+        return x->lat < y->lat ? -1 : 1;
+    if (x->lon != y->lon)
+        return x->lon < y->lon ? -1 : 1;
+    return 0;
+}
+
+/* The placeholder positions, sorted; *np of them. */
+static latlon *placeholder_positions(rb_geo *g, const json_value *const *stations, size_t n,
+                                     double max_km, size_t *np)
+{
+    latlon *all = (latlon *)malloc((n ? n : 1) * sizeof(latlon)), *out;
+    size_t i, j, na = 0, no = 0;
+    *np = 0;
+    if (!all)
+        return NULL;
+    for (i = 0; i < n; i++) {
+        double lat, lon;
+        if (!coord(json_get(stations[i], "geo_lat"), -90, 90, &lat) ||
+            !coord(json_get(stations[i], "geo_long"), -180, 180, &lon) ||
+            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6))
+            continue;
+        all[na].lat = lat;
+        all[na++].lon = lon;
+    }
+    qsort(all, na, sizeof(latlon), latlon_cmp);
+    out = all; /* written in place: no >= the next run's start */
+    for (i = 0; i < na; i = j) {
+        for (j = i + 1; j < na && !latlon_cmp(&all[i], &all[j]); j++)
+            ;
+        if (j - i >= PLACEHOLDER_MIN && !near_town(g, all[i].lat, all[i].lon, max_km, NULL))
+            out[no++] = all[i];
+    }
+    *np = no;
+    return out;
+}
+
+static int is_placeholder(const latlon *p, size_t np, double lat, double lon)
+{
+    latlon k;
+    k.lat = lat;
+    k.lon = lon;
+    return np && bsearch(&k, p, np, sizeof(latlon), latlon_cmp) != NULL;
+}
+
 /* sister_positions(): (cc, folded name) -> the position of the first
  * station with coordinates by that name, as check_position() leaves it. */
 static void sister_positions(rb_geo *g, const json_value *const *stations, size_t n,
+                             const latlon *ph, size_t nph,
                              strmap *map, sister **list, size_t *nlist)
 {
     size_t i, cap = 0;
@@ -2589,7 +3011,7 @@ static void sister_positions(rb_geo *g, const json_value *const *stations, size_
             continue;
         if (!coord(json_get(st, "geo_lat"), -90, 90, &lat) ||
             !coord(json_get(st, "geo_long"), -180, 180, &lon) ||
-            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6))
+            (fabs(lat) < 1e-6 && fabs(lon) < 1e-6) || is_placeholder(ph, nph, lat, lon))
             continue;
         clean_name(st, &name);
         clean_field(st, "countrycode", 2, &cc);
@@ -2635,6 +3057,122 @@ static void sister_positions(rb_geo *g, const json_value *const *stations, size_
     ustr_free(&k);
 }
 
+/* Whether admin1 code is among where's " "-separated codes ("" for all). */
+static int occupied_in(const char *where, const char *code)
+{
+    size_t n;
+    if (!where[0])
+        return 1;
+    n = strlen(code);
+    while (*where) {
+        const char *e = strchr(where, ' ');
+        size_t len = e ? (size_t)(e - where) : strlen(where);
+        if (n && len == n && !strncmp(where, code, n))
+            return 1;
+        if (!e)
+            break;
+        where = e + 1;
+    }
+    return 0;
+}
+
+static void place_at(const rb_geo *g, int c, const char *how, const char *cc, position *out)
+{
+    out->lat = g->cities[c].lat;
+    out->lon = g->cities[c].lon;
+    out->how = how;
+    snprintf(out->cc, sizeof(out->cc), "%s", cc);
+}
+
+/* Cities.occupied_place(): a place in occupied territory for a station
+ * Radio Browser lists under the occupying country cc (OCCUPIED_FROM). cf:
+ * the station's country, rfolded. Sets out->cc. Returns 0 if none. */
+static int occupied_place(rb_geo *g, const char *cc, const char *cf, const ustr *name,
+                          const ustr *region, const ustr *tags, position *out)
+{
+    const size_t nfrom = sizeof(OCCUPIED_FROM) / sizeof(OCCUPIED_FROM[0]);
+    region_hit rh;
+    words w;
+    ustr t;
+    size_t i, k;
+    int own, any = 0;
+    for (i = 0; i < nfrom; i++)
+        if (!strcmp(OCCUPIED_FROM[i][0], cc))
+            any = 1;
+    if (!any || !g->regions.count)
+        return 0; /* no admin1 file: the regions aren't known */
+    own = town_in_name(g, name, cc, NULL);
+    for (i = 0; i < nfrom; i++) {
+        int here;
+        if (strcmp(OCCUPIED_FROM[i][0], cc) != 0)
+            continue;
+        here = town_in_name(g, name, OCCUPIED_FROM[i][1], NULL);
+        if (here >= 0 && occupied_in(OCCUPIED_FROM[i][2], g->cities[here].admin1) &&
+            (own < 0 || g->cities[here].pop > g->cities[own].pop)) {
+            place_at(g, here, "name_town", OCCUPIED_FROM[i][1], out);
+            return 1;
+        }
+    }
+    if (region->n && !region_place(g, cc, region, cf, &rh)) {
+        for (i = 0; i < nfrom; i++) {
+            const char *to = OCCUPIED_FROM[i][1], *code;
+            char *tf;
+            int ci, hit;
+            if (strcmp(OCCUPIED_FROM[i][0], cc) != 0)
+                continue;
+            /* region_place() skips the country's own name: the borders file's. */
+            if (strmap_get(&g->border_names, to, &ci))
+                tf = rfold_utf8(g->bn_names[ci], strlen(g->bn_names[ci]));
+            else
+                tf = rfold_utf8(to, strlen(to));
+            hit = tf && region_place(g, to, region, tf, &rh) && rh.city >= 0;
+            free(tf);
+            if (!hit)
+                continue;
+            code = rh.code && rh.code[0] ? rh.code : g->cities[rh.city].admin1;
+            if (occupied_in(OCCUPIED_FROM[i][2], code)) {
+                place_at(g, rh.city, rh.how, to, out);
+                return 1;
+            }
+        }
+    }
+    ustr_init(&t);
+    ustr_copy(&t, name);
+    ustr_push(&t, ' ');
+    ustr_append(&t, tags);
+    words_of(&t, &w);
+    ustr_free(&t);
+    for (i = 0; i < w.n; i++)
+        for (k = 0; k < sizeof(OCCUPIED_WORDS) / sizeof(OCCUPIED_WORDS[0]); k++) {
+            const char *phrase = OCCUPIED_WORDS[k][0], *to = OCCUPIED_WORDS[k][1], *p;
+            size_t nw = 1, j, cps;
+            char *key;
+            int target = 0;
+            for (j = 0; j < nfrom; j++)
+                if (!strcmp(OCCUPIED_FROM[j][0], cc) && !strcmp(OCCUPIED_FROM[j][1], to))
+                    target = 1;
+            for (p = phrase; *p; p++)
+                nw += *p == ' ';
+            if (!target || i + nw > w.n)
+                continue;
+            key = words_key(&w, i, nw, &cps);
+            if (key && !strcmp(key, phrase)) {
+                char *tk = rfold_utf8(OCCUPIED_WORDS[k][2], strlen(OCCUPIED_WORDS[k][2]));
+                int c = tk ? town_get(g, to, tk) : -1;
+                free(tk);
+                if (c >= 0) {
+                    free(key);
+                    words_free(&w);
+                    place_at(g, c, "name_region", to, out);
+                    return 1;
+                }
+            }
+            free(key);
+        }
+    words_free(&w);
+    return 0;
+}
+
 /* Cities.place_without_coords(). Returns 0 if the station can't be placed. */
 static int place_without_coords(rb_geo *g, const char *cc, const ustr *country, const ustr *name,
                                  const ustr *region, const ustr *tags, char hosts[2][256],
@@ -2671,6 +3209,10 @@ static int place_without_coords(rb_geo *g, const char *cc, const ustr *country, 
         ustr_free(&cfu);
         if (!cf)
             return 0;
+    }
+    if (occupied_place(g, cc, cf, name, region, tags, out)) {
+        free(cf);
+        return 1;
     }
     if (region->n)
         have_region = region_place(g, cc, region, cf, &rh);
@@ -2768,6 +3310,8 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     size_t i, cap = 0, nsisters = 0;
     int rc = 0, without = o->without_coords && geo;
     strmap sisters;
+    latlon *placeholders = NULL;
+    size_t nplaceholders = 0;
     sister *slist = NULL;
 
     memset(out, 0, sizeof(*out));
@@ -2789,13 +3333,16 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     ustr_init(&tmp2);
     if (geo)
         build_country_names(geo, stations, n);
+    if (geo)
+        placeholders = placeholder_positions(geo, stations, n, o->city_km, &nplaceholders);
     if (without)
-        sister_positions(geo, stations, n, &sisters, &slist, &nsisters);
+        sister_positions(geo, stations, n, placeholders, nplaceholders, &sisters, &slist,
+                         &nsisters);
 
     for (i = 0; i < n && rc == 0; i++) {
         const json_value *st = stations[i];
         double lat, lon;
-        int is_hls, dummy, have_home, relabelled = 0, no_coords;
+        int is_hls, dummy, have_home, relabelled = 0, no_coords, moved = 0, placeholder = 0;
         long bitrate;
         char *s_uuid, *s_url, buf[200];
         const char *geo_how = "ok", *place_from = "none";
@@ -2822,6 +3369,8 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
         no_coords = !coord(json_get(st, "geo_lat"), -90, 90, &lat) ||
                     !coord(json_get(st, "geo_long"), -180, 180, &lon) ||
                     (fabs(lat) < 1e-6 && fabs(lon) < 1e-6);
+        if (!no_coords && is_placeholder(placeholders, nplaceholders, lat, lon))
+            no_coords = placeholder = 1;
         if (no_coords && !without) {
             rc = add_skip(out, "no usable coordinates");
             free(s_uuid);
@@ -2847,8 +3396,9 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
                 if ((o->codecs & (1u << k)) && !strcmp(codec_s, CODEC_RB[k]))
                     ok = 1;
             if (!ok) {
+                /* Radio Browser writes "UNKNOWN" or nothing: one line for both. */
                 snprintf(buf, sizeof(buf), "codec %s not selected",
-                         codec_s[0] ? codec_s : "unknown");
+                         codec_s[0] && strcmp(codec_s, "UNKNOWN") ? codec_s : "unknown");
                 rc = add_skip(out, buf);
                 free(s_uuid);
                 continue;
@@ -2946,15 +3496,29 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
                     ustr_set_utf8(&country, nm, strlen(nm));
                     ustr_clear(&cc);
                     ustr_append_ascii(&cc, pos.cc);
+                    /* Moved into occupied territory: say so, as below. */
+                    moved = no_coords && strcmp(geo_how, "sister") != 0;
                 }
             }
             free(ccs);
-            if (strcmp(geo_how, "country") != 0 && territory(geo, lat, lon, terr_cc, &label) &&
-                !ustr_eq_ascii(&country, label)) {
-                ustr_clear(&cc);
-                ustr_append_ascii(&cc, terr_cc);
-                ustr_set_utf8(&country, label, strlen(label));
-                relabelled = 1;
+            {
+                int has_terr = 0;
+                if (strcmp(geo_how, "country") != 0) {
+                    has_terr = territory(geo, lat, lon, terr_cc, &label);
+                } else if (ustr_eq_ascii(&cc, "PS")) {
+                    /* Palestine's Country-wide place is in the West Bank. */
+                    strcpy(terr_cc, "PS");
+                    label = "Occupied West Bank";
+                    has_terr = 1;
+                }
+                if (has_terr && !ustr_eq_ascii(&country, label)) {
+                    ustr_clear(&cc);
+                    ustr_append_ascii(&cc, terr_cc);
+                    ustr_set_utf8(&country, label, strlen(label));
+                    relabelled = 1;
+                } else {
+                    relabelled = moved;
+                }
             }
         }
         ustr_clear(&city);
@@ -2965,8 +3529,11 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
             char *ccs = ustr_utf8(&cc);
             int c = nearest_city(geo, lat, lon, o->city_km, ccs);
             free(ccs);
-            if (c >= 0) {
-                ustr_set_utf8(&city, geo->cities[c].name, strlen(geo->cities[c].name));
+            if (IN_RING(lat, lon, EAST_JERUSALEM)) {
+                ustr_set_utf8(&city, EAST_JERUSALEM_NAME, strlen(EAST_JERUSALEM_NAME));
+                place_from = "city";
+            } else if (c >= 0) {
+                ustr_set_utf8(&city, geo->cities[c].shown, strlen(geo->cities[c].shown));
                 place_from = "city";
             }
         }
@@ -3008,6 +3575,10 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
         if (strcmp(geo_how, "ok") != 0) {
             ustr_push(&notes, ' ');
             ustr_append_ascii(&notes, geo_note(geo_how));
+        }
+        if (placeholder) {
+            ustr_push(&notes, ' ');
+            ustr_append_ascii(&notes, PLACEHOLDER_NOTE);
         }
         if (relabelled) {
             ustr_append_ascii(&notes, " (country: ");
@@ -3059,6 +3630,7 @@ int rb_convert(const json_value *const *stations, size_t n, const rb_options *o,
     }
 
     strmap_free(&sisters);
+    free(placeholders);
     free(slist);
     strmap_free(&seen_uuid);
     strmap_free(&seen_url);
@@ -3268,9 +3840,16 @@ char *rb_report(const rb_result *r, const rb_options *o, int with_cities, const 
                    "in name %ld, country corrected %ld, moved to region %ld, moved to capital "
                    "%ld.\n", geo[0], geo[1], geo[2], geo[3], geo[4], geo[5], geo[6], geo[7]);
     if (with_cities && o->without_coords)
+    {
+        long nph = 0;
+        for (i = 0; i < r->n; i++)
+            if (strstr(r->lines[i].line, PLACEHOLDER_NOTE))
+                nph++;
         sb_add(&b, "  Without coordinates: another stream %ld, region's town %ld, region %ld, "
-                   "town in name %ld, region in name %ld, country-wide %ld.\n",
-               geo[8], geo[9], geo[10], geo[11], geo[12], geo[13]);
+                   "town in name %ld, region in name %ld, country-wide %ld; of them, a "
+                   "placeholder position %ld.\n",
+               geo[8], geo[9], geo[10], geo[11], geo[12], geo[13], nph);
+    }
     if (r->nskipped) {
         /* Most first; equal counts in the order first seen (a stable sort). */
         size_t *ord = (size_t *)malloc(r->nskipped * sizeof(size_t));

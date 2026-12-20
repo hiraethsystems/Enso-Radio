@@ -14,6 +14,8 @@ typedef struct {
     char *city;    /* may be "" */
     char *genre;   /* may be "", may list several: "jazz, soul" */
     char *notes;   /* may be "" */
+    char *own_name; /* edits.txt: the name before the English one is added; "" if no edit */
+    char *english;  /* edits.txt: an English name; may be "" */
     double lat, lon;
     int has_coords;
 

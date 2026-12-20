@@ -187,11 +187,15 @@ int main(int argc, char **argv)
     run_globe_tests();
     run_controls_tests();
     run_stationfile_tests();
+    run_edits_tests();
+    run_leveller_tests();
     run_bidi_tests();
     run_stream_tests();
     run_hls_tests();
     run_rb_tests();
     run_sun_tests();
+    run_placenames_tests();
+    run_webtile_tests();
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

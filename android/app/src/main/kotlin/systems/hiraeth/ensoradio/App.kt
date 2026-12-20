@@ -40,6 +40,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -96,21 +102,78 @@ object AppInfo {
     var build = 0
 }
 
-enum class Page { None, Search, NowPlaying, Settings, About }
+enum class Page { None, Search, NowPlaying, Settings, About, Help, Station, PlaceStation, EditStation, AddStation, Download, History }
 enum class Anchor { Full, Half, Peek }
 
 /** Where the interface is: the page over the globe, the sheet's tab, Browse. */
 object Nav {
     var page by mutableStateOf(Page.None)
+        private set
+    /** Pages under this one, which back returns to (Station under Place). */
+    private val under = mutableListOf<Page>()
     var tab by mutableIntStateOf(TAB_HERE)
+    /** Countries, genres or Unplaced. */
     var browseMode by mutableIntStateOf(Native.COUNTRIES)
     /** The country (index) or genre (index) open in Browse, or -1. */
     var browseOpen by mutableIntStateOf(-1)
+    /** Its name, to find it again after the list is rebuilt. */
+    private var browseOpenName = ""
+    /** The station on the Station and Place pages, by stream address (indices
+     * change when the list is rebuilt). */
+    var detailUrl by mutableStateOf("")
 
     const val TAB_HERE = 0
     const val TAB_BROWSE = 1
     const val TAB_FAVOURITES = 2
     const val TAB_RECENT = 3
+    const val BROWSE_UNPLACED = 2
+
+    /** Opens a page from the globe (closing any other). */
+    fun open(p: Page) {
+        under.clear()
+        page = p
+    }
+
+    /** Opens a page over the one showing; back returns to it. */
+    fun push(p: Page) {
+        if (page != Page.None) under += page
+        page = p
+    }
+
+    /** Back from a page: to the one under it, or to the globe. */
+    fun back() {
+        page = under.removeLastOrNull() ?: Page.None
+    }
+
+    fun close() = open(Page.None)
+
+    fun openGroup(i: Int, name: String) {
+        browseOpen = i
+        browseOpenName = name
+    }
+
+    fun showStation(si: Int) {
+        detailUrl = Lib.station(si).url
+        push(Page.Station)
+    }
+
+    /** Goes up to ask the sheet to rise to half height (portrait). */
+    var raiseSheet by mutableIntStateOf(0)
+
+    /** Browse, Unplaced: where added and opened stations go. */
+    fun showUnplaced() {
+        close()
+        tab = TAB_BROWSE
+        browseMode = BROWSE_UNPLACED
+        browseOpen = -1
+        raiseSheet++
+    }
+
+    /** The list was rebuilt: find the open country or genre again by name. */
+    fun libraryChanged() {
+        if (browseOpen < 0 || browseMode == BROWSE_UNPLACED) return
+        browseOpen = Native.groupNames(browseMode).indexOf(browseOpenName)
+    }
 }
 
 /** The bottom sheet: its offset from the top of its full height, in px. */
@@ -191,6 +254,13 @@ fun EnsoApp() {
                     Page.NowPlaying -> NowPlayingPage()
                     Page.Settings -> SettingsPage()
                     Page.About -> AboutPage()
+                    Page.Help -> HelpPage()
+                    Page.Station -> StationPage()
+                    Page.PlaceStation -> PlaceStationPage()
+                    Page.EditStation -> EditStationPage()
+                    Page.History -> HistoryPage()
+                    Page.AddStation -> AddStationPage()
+                    Page.Download -> DownloadPage()
                     Page.None -> {}
                 }
             }
@@ -209,7 +279,7 @@ fun EnsoApp() {
             events.collect { if (pageOpen) backProgress = it.progress }
             backProgress = 0f
             when {
-                Nav.page != Page.None -> Nav.page = Page.None
+                Nav.page != Page.None -> Nav.back()
                 Nav.tab == Nav.TAB_BROWSE && Nav.browseOpen >= 0 && sheet.anchor != Anchor.Peek -> Nav.browseOpen = -1
                 else -> scope.launch { sheet.animateTo(Anchor.Peek) }
             }
@@ -226,6 +296,9 @@ private fun PortraitLayout(sheet: Sheet) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Native.setGlobeLeft(0) }
+    LaunchedEffect(Nav.raiseSheet) {
+        if (Nav.raiseSheet > 0 && sheet.anchor == Anchor.Peek) sheet.animateTo(Anchor.Half)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fullH = constraints.maxHeight.toFloat()
         val top = WindowInsets.statusBars.getTop(density) + with(density) { 76.dp.toPx() }
@@ -240,7 +313,26 @@ private fun PortraitLayout(sheet: Sheet) {
             sheet.placed = true
         }
 
-        if (sheet.anchor != Anchor.Full) GlobeLabel(Modifier.fillMaxSize())
+        if (sheet.anchor != Anchor.Full) {
+            GlobeLabel(Modifier.fillMaxSize())
+            // Just above the sheet, wherever it is.
+            GlobeImageryNote(
+                Modifier
+                    .layout { m, c ->
+                        val p = m.measure(c.copy(minHeight = 0))
+                        val y = (top + sheet.offset - p.height - 6.dp.toPx()).roundToInt().coerceAtLeast(0)
+                        layout(c.maxWidth, c.maxHeight) { p.place(0, y) }
+                    }
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .padding(horizontal = 12.dp)
+            )
+            GlobeButtons(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)))
+                    .padding(top = 76.dp, end = 16.dp)
+            )
+        }
 
         SearchBar(
             Modifier
@@ -331,6 +423,7 @@ private fun LandscapeLayout(sheet: Sheet) {
     LaunchedEffect(Unit) { sheet.anchor = Anchor.Peek }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelW = minOf(420.dp, maxWidth * 0.45f)
+        val roomy = maxHeight >= 560.dp
         Row(Modifier.fillMaxSize()) {
             Surface(
                 Modifier
@@ -350,16 +443,127 @@ private fun LandscapeLayout(sheet: Sheet) {
                             .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
                     )
                 ) {
-                    SearchBar(Modifier.padding(12.dp))
-                    MiniPlayer()
-                    PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
-                    SheetBody(Modifier.weight(1f), onPlace = {})
-                    BuildTag(Modifier.padding(start = 16.dp, bottom = 6.dp))
+                    if (roomy) {
+                        SearchBar(Modifier.padding(12.dp))
+                        MiniPlayer()
+                        PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
+                        SheetBody(Modifier.weight(1f), onPlace = {})
+                        BuildTag(Modifier.padding(start = 16.dp, bottom = 6.dp))
+                    } else {
+                        ShortPanel()
+                    }
                 }
             }
-            GlobeLabel(Modifier.weight(1f).fillMaxHeight())
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                GlobeLabel(Modifier.fillMaxSize())
+                GlobeImageryNote(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+                GlobeButtons(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Top + WindowInsetsSides.End)
+                        )
+                        .padding(12.dp)
+                )
+            }
         }
     }
+}
+
+/** A phone on its side has little height: the search bar and place row
+ *  slide away as a list scrolls up, and come back as it scrolls down, so
+ *  the lists keep most of the panel. The player and tabs stay. */
+@Composable
+private fun ColumnScope.ShortPanel() {
+    var headerH by remember { mutableFloatStateOf(0f) }
+    var shift by remember { mutableFloatStateOf(0f) } // 0 (shown) to -headerH (hidden)
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y >= 0) return Offset.Zero
+                val next = (shift + available.y).coerceIn(-headerH, 0f)
+                val used = next - shift
+                shift = next
+                return Offset(0f, used)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y <= 0) return Offset.Zero
+                val next = (shift + available.y).coerceIn(-headerH, 0f)
+                val used = next - shift
+                shift = next
+                return Offset(0f, used)
+            }
+        }
+    }
+    Column(Modifier.weight(1f).nestedScroll(connection)) {
+        Box(
+            Modifier
+                .clipToBounds()
+                .layout { m, c ->
+                    val p = m.measure(c.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    val h = (p.height + shift).roundToInt().coerceAtLeast(0)
+                    layout(p.width, h) { p.place(0, shift.roundToInt()) }
+                }
+        ) {
+            Column(Modifier.onSizeChanged { headerH = it.height.toFloat() }) {
+                SearchBar(Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                PeekRow(onClick = { Nav.tab = Nav.TAB_HERE })
+            }
+        }
+        MiniPlayer()
+        SheetBody(Modifier.weight(1f), onPlace = {})
+    }
+}
+
+/** Small round buttons over the globe: Random Place, and Back to the
+ *  Playing Station when the ring is somewhere else. */
+@Composable
+private fun GlobeButtons(modifier: Modifier) {
+    val si = UiState.playStation
+    val playingPlace = remember(si, UiState.libVersion) {
+        if (si >= 0 && UiState.ready) Lib.station(si).place else -1
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SmallFloatingActionButton(
+            onClick = { Native.command(Native.CMD_RANDOM, 0) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) { Icon(Icons.Shuffle, "Random place") }
+        if (UiState.active && playingPlace >= 0 && UiState.labelPlace != playingPlace) {
+            SmallFloatingActionButton(
+                onClick = { Native.command(Native.CMD_SHOW_PLAYING, 0) },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) { Icon(Icons.Locate, "Back to the playing station") }
+        }
+    }
+}
+
+/** The sharper imagery's credit, which EOX asks for whenever it is shown,
+ *  and a line when it could be turned on or can't be downloaded. */
+@Composable
+private fun GlobeImageryNote(modifier: Modifier) {
+    val bits = UiState.imagery
+    val lines = buildList {
+        if (Prefs.sharper && bits and 2 != 0 && bits and 4 != 0)
+            add("Sharper images can't be downloaded at the moment")
+        if (!Prefs.sharper && !Prefs.sharperSeen && bits and 2 != 0)
+            add("Sharper images can be downloaded: see ⋮ › Settings")
+        if (bits and 1 != 0)
+            add("Close-up imagery: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH " +
+                "(Contains modified Copernicus Sentinel data 2016 & 2017)")
+    }
+    if (lines.isEmpty()) return
+    val style = TextStyle(color = Color.White, shadow = labelShadow, fontSize = 11.sp, lineHeight = 14.sp)
+    Column(modifier) { lines.forEach { Text(it, style = style) } }
 }
 
 /** The place under the crosshair, just below it. */
@@ -439,7 +643,7 @@ private fun SearchBar(modifier: Modifier) {
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable(onClickLabel = "Search") { Nav.page = Page.Search },
+                    .clickable(onClickLabel = "Search") { Nav.open(Page.Search) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Search, null, Modifier.padding(start = 16.dp, end = 12.dp))
@@ -453,8 +657,12 @@ private fun SearchBar(modifier: Modifier) {
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.More, "Menu") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; Nav.page = Page.Settings })
-                    DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; Nav.page = Page.About })
+                    DropdownMenuItem(text = { Text("Add station by address") }, onClick = { menu = false; Nav.open(Page.AddStation) })
+                    DropdownMenuItem(text = { Text("Download station list") }, onClick = { menu = false; Nav.open(Page.Download) })
+                    DropdownMenuItem(text = { Text("Songs heard") }, onClick = { menu = false; Nav.open(Page.History) })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; Nav.open(Page.Settings) })
+                    DropdownMenuItem(text = { Text("How to use") }, onClick = { menu = false; Nav.open(Page.Help) })
+                    DropdownMenuItem(text = { Text("About") }, onClick = { menu = false; Nav.open(Page.About) })
                 }
             }
         }
@@ -467,7 +675,7 @@ private fun MiniPlayer() {
     if (!UiState.active || UiState.playStation < 0) return
     val playing = UiState.playState == Playback.PLAYING || UiState.playState == Playback.CONNECTING
     Surface(
-        onClick = { Nav.page = Page.NowPlaying },
+        onClick = { Nav.open(Page.NowPlaying) },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -481,11 +689,12 @@ private fun MiniPlayer() {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    playDetailText(), style = MaterialTheme.typography.bodySmall,
+                    sleepText() + playDetailText(), style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             FavouriteButton(UiState.playStation)
+            HoldButton()
             IconButton(onClick = { Native.command(if (playing) Playback.CMD_PAUSE else Playback.CMD_PLAY, 0) }) {
                 Icon(if (playing) Icons.Pause else Icons.Play, if (playing) "Pause" else "Play")
             }
@@ -498,6 +707,20 @@ fun playDetailText(): String = when (UiState.playState) {
     Playback.PAUSED -> "Paused"
     Playback.ERROR -> UiState.playDetail.ifEmpty { "Couldn't play this station" }
     else -> UiState.playDetail.ifEmpty { UiState.playPlace }
+}
+
+/** "Sleep in 23 min" while the sleep timer runs, updated each minute. */
+@Composable
+private fun sleepText(): String {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(SleepTimer.endsAt) {
+        while (SleepTimer.endsAt > 0) {
+            now = android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+    val m = SleepTimer.minutesLeft(now)
+    return if (m > 0) "Sleep in $m min · " else ""
 }
 
 /** The tuned place: name, country, how many stations. */

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,15 +72,15 @@ import kotlinx.coroutines.withContext
 
 /** A page's top row: back and a title. */
 @Composable
-private fun PageTop(title: String) {
+internal fun PageTop(title: String) {
     Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { Nav.page = Page.None }, Modifier.padding(start = 4.dp)) { Icon(Icons.Back, "Back") }
+        IconButton(onClick = { Nav.back() }, Modifier.padding(start = 4.dp)) { Icon(Icons.Back, "Back") }
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
@@ -94,7 +96,7 @@ fun SearchPage(sheet: Sheet) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(query) {
+    LaunchedEffect(query, UiState.libVersion) {
         if (query.isBlank()) {
             result = IntArray(0)
             return@LaunchedEffect
@@ -104,7 +106,7 @@ fun SearchPage(sheet: Sheet) {
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { Nav.page = Page.None }) { Icon(Icons.Back, "Back") }
+            IconButton(onClick = { Nav.back() }) { Icon(Icons.Back, "Back") }
             TextField(
                 value = query,
                 onValueChange = { query = it },
@@ -132,7 +134,7 @@ fun SearchPage(sheet: Sheet) {
             items(places.size, key = { "p" + places[it] }) { i ->
                 PlaceRow(places[i], showCountry = true, onClick = {
                     showPlace(places[i])
-                    Nav.page = Page.None
+                    Nav.close()
                 })
             }
             if (stations.isNotEmpty()) item { SectionTitle("Stations") }
@@ -153,7 +155,7 @@ fun NowPlayingPage() {
         }
         return
     }
-    val s = remember(si) { Lib.station(si) }
+    val s = remember(si, UiState.libVersion) { Lib.station(si) }
     var status by remember { mutableStateOf(Native.status()) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(si) {
@@ -184,14 +186,31 @@ fun NowPlayingPage() {
                 IconButton(onClick = { Native.command(Playback.CMD_NEXT, 0) }, Modifier.size(56.dp)) {
                     Icon(Icons.Next, "Next station here")
                 }
-                IconButton(onClick = { Native.command(Playback.CMD_STOP, 0); Nav.page = Page.None }, Modifier.size(56.dp)) {
+                IconButton(onClick = { Native.command(Playback.CMD_STOP, 0); Nav.close() }, Modifier.size(56.dp)) {
                     Icon(Icons.Stop, "Stop")
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FavouriteButton(si)
-                Text("Favourite", style = MaterialTheme.typography.bodyLarge)
+                Text("Favourite", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                if (s.place < 0) {
+                    OutlinedButton(onClick = { Nav.detailUrl = s.url; Nav.push(Page.PlaceStation) }) { Text("Give it a town") }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HoldButton()
+                Column(Modifier.weight(1f)) {
+                    Text(if (UiState.held) "Held" else "Hold", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        if (UiState.held) "Browse the globe freely; pick from a list to change station"
+                        else "Keep this station while you browse the globe",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (s.place >= 0) {
+                    OutlinedButton(onClick = { Native.command(Native.CMD_SHOW_PLAYING, 0); Nav.close() }) { Text("Show on globe") }
+                }
             }
 
             SectionTitleFlat("Sleep timer")
@@ -206,7 +225,10 @@ fun NowPlayingPage() {
             }
             if (SleepTimer.endsAt > 0) {
                 val left = ((SleepTimer.endsAt - now) / 1000).coerceAtLeast(0)
-                Text("Stops in ${left / 60}:${"%02d".format(left % 60)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Stops in ${left / 60}:${"%02d".format(left % 60)}, fading out over the last half minute",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             SectionTitleFlat("Station")
@@ -229,7 +251,7 @@ fun NowPlayingPage() {
             if (status[4].isNotEmpty() && status[4] != s.name) Detail("Stream's name", status[4])
             // The stream's own website, or the one in the station list
             // ("web:..." in its notes).
-            val listed = Regex("""(?:^|\s)web:(\S+)""").find(s.notes)?.groupValues?.get(1) ?: ""
+            val listed = s.website
             val site = status[5].takeIf { it.startsWith("http") } ?: listed
             if (site.startsWith("http://") || site.startsWith("https://")) {
                 Row(
@@ -256,7 +278,7 @@ fun NowPlayingPage() {
 }
 
 @Composable
-private fun SectionTitleFlat(text: String) {
+internal fun SectionTitleFlat(text: String) {
     Text(
         text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 24.dp, bottom = 6.dp).semantics { heading() },
@@ -264,7 +286,7 @@ private fun SectionTitleFlat(text: String) {
 }
 
 @Composable
-private fun Detail(label: String, value: String) {
+internal fun Detail(label: String, value: String) {
     Column(Modifier.padding(vertical = 6.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
@@ -292,6 +314,7 @@ private fun Choice(label: String, detail: String? = null, selected: Boolean, onC
 
 @Composable
 fun SettingsPage() {
+    LaunchedEffect(Unit) { Prefs.markSharperSeen() }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         PageTop("Settings")
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -308,6 +331,25 @@ fun SettingsPage() {
                 Choice("Light", null, Prefs.theme == Prefs.THEME_LIGHT) { Prefs.changeTheme(Prefs.THEME_LIGHT) }
                 Choice("Dark", null, Prefs.theme == Prefs.THEME_DARK) { Prefs.changeTheme(Prefs.THEME_DARK) }
             }
+            SectionTitle("Station names you've translated")
+            Column(Modifier.selectableGroup()) {
+                Choice("Both", "Original · English", Prefs.names == Native.NAMES_BOTH) { Prefs.changeNames(Native.NAMES_BOTH) }
+                Choice("English only", null, Prefs.names == Native.NAMES_ENGLISH) { Prefs.changeNames(Native.NAMES_ENGLISH) }
+                Choice("Original only", null, Prefs.names == Native.NAMES_ORIGINAL) { Prefs.changeNames(Native.NAMES_ORIGINAL) }
+            }
+            SwitchRow(
+                "Latin spelling",
+                if (Prefs.latin) "Names in other scripts are also spelt in Latin letters: Радио МИР (Radio MIR)"
+                else "Show names in other scripts as they are",
+                Prefs.latin,
+            ) { Prefs.changeLatin(it) }
+            SectionTitle("Sound")
+            SwitchRow(
+                "Even volume",
+                if (Prefs.evenVolume) "Quiet stations are brought up and loud ones down, over a few seconds"
+                else "Each station as loud as it's broadcast",
+                Prefs.evenVolume,
+            ) { Prefs.changeEvenVolume(it) }
             SectionTitle("Buffer before playing")
             Column(Modifier.selectableGroup()) {
                 Choice("Short", "Starts quickest; more likely to break up on a weak signal", Prefs.bufferKb == 32) { Prefs.changeBufferKb(32) }
@@ -315,6 +357,27 @@ fun SettingsPage() {
                 Choice("Long", "Slower to start; rides out a poor connection", Prefs.bufferKb == 160) { Prefs.changeBufferKb(160) }
             }
             SectionTitle("Globe")
+            SwitchRow(
+                "Play the place under the ring",
+                if (Prefs.autoPlay) "A place plays once the ring has rested on it"
+                else "Off: tap a dot, or pick a station from the list, to play it",
+                Prefs.autoPlay,
+            ) { Prefs.changeAutoPlay(it) }
+            SwitchRow(
+                "Map lines",
+                "Coasts, borders, lakes and rivers",
+                Prefs.mapLines,
+            ) { Prefs.changeMapLines(it) }
+            SwitchRow(
+                "Place names",
+                "Countries and towns, more as you zoom in",
+                Prefs.mapNames,
+            ) { Prefs.changeMapNames(it) }
+            SwitchRow(
+                "Daylight everywhere",
+                "The whole Earth in daylight, instead of the night side and its city lights as they are now",
+                Prefs.allDay,
+            ) { Prefs.changeAllDay(it) }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -332,6 +395,7 @@ fun SettingsPage() {
                 Switch(checked = Prefs.haptics, onCheckedChange = null)
             }
             GlobeDetailSetting()
+            SharperImagesSetting()
             SectionTitle("Your files")
             Text(
                 "Your station list (stations.txt), favourites and recent stations are in " +
@@ -346,7 +410,77 @@ fun SettingsPage() {
     }
 }
 
+/** A setting that's on or off: the whole row toggles it. */
+@Composable
+private fun SwitchRow(title: String, detail: String?, on: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = change)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(
+                detail,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
 /** Settings > Globe: download, stop, carry on or remove full detail. */
+/** Sharper close-up imagery downloaded from EOX: off until turned on here.
+ *  As on Linux, it says plainly what the server sees. */
+@Composable
+private fun SharperImagesSetting() {
+    var kept by remember { mutableStateOf(-1L) }
+    LaunchedEffect(Unit) {
+        Native.command(Native.CMD_IMAGERY_MB, Prefs.imageryMb) // adds up what is kept
+        while (true) {
+            kept = Native.imageryKept()
+            delay(1000)
+        }
+    }
+    SwitchRow(
+        "Sharper close-up images",
+        "About 10 m a pixel when you zoom in close, downloaded as you look around from EOX " +
+            "(maps.eox.at). Its server sees your phone's IP address and which areas you look at. " +
+            "Images are kept on the phone, so places you've seen stay sharp offline while this is on.",
+        Prefs.sharper,
+    ) { Prefs.changeSharper(it) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text("Keep at most", style = MaterialTheme.typography.bodyLarge)
+        Row(
+            Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(250 to "250 MB", 500 to "500 MB", 1024 to "1 GB", 2048 to "2 GB", 5120 to "5 GB").forEach { (mb, label) ->
+                FilterChip(
+                    selected = Prefs.imageryMb == mb,
+                    onClick = { Prefs.changeImageryMb(mb) },
+                    label = { Text(label) },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (kept < 0) "Kept now: …" else "Kept now: %.1f MB".format(kept / 1048576.0),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = { Native.command(Native.CMD_IMAGERY_CLEAR, 0) },
+                enabled = kept > 0,
+            ) { Text("Delete images") }
+        }
+    }
+}
+
 @Composable
 private fun GlobeDetailSetting() {
     val st = GlobeDetail.state
@@ -415,6 +549,32 @@ fun AboutPage() {
                     "yours to keep and edit.",
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(12.dp))
+            listOf(
+                "A globe of real satellite imagery, with day and night as they are now and the city lights " +
+                    "at night, or daylight everywhere",
+                "Map lines and the names of countries and towns, more as you zoom in",
+                "Sharper NASA imagery for close zooms, and optional satellite pictures of about 10 m a pixel",
+                "Search, Browse by country and genre, Favourites and Recent",
+                "Hold a station while you explore, jump to a random place, and find your way back",
+                "MP3, AAC, Ogg Vorbis, Opus, FLAC and HLS streams, playing in the background with lock " +
+                    "screen and Bluetooth controls",
+                "Your own stations: add one by address, open M3U and PLS playlists, give stations a town, " +
+                    "and download a fresh list from Radio Browser when you choose",
+                "Edit any station: its name, an English translation, its genre, website and town",
+                "Names in other scripts spelt in Latin letters too, if you like",
+                "Songs heard: the titles stations sent while you listened, to copy or share",
+                "A Quick Settings tile to pause and play from anywhere",
+                "Even volume, so quiet and loud stations sound about as loud as each other",
+            ).forEach {
+                Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(
+                "⋮ › How to use explains each of these.",
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(16.dp))
             Text("Made by $AUTHOR", style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -456,10 +616,14 @@ fun AboutPage() {
             )
             val credits = listOf(
                 "Ensō Radio is free software under the GNU GPL v3. Source: github.com/hiraethsystems/Enso-Radio",
-                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (CC BY 4.0).",
+                "Stations from Radio Browser (radio-browser.info). Place names from GeoNames (geonames.org, " +
+                    "CC BY 4.0). Map lines, country names and borders from Natural Earth (public domain).",
                 "Globe imagery from NASA: Blue Marble Next Generation (Reto Stöckli, NASA Earth Observatory) and " +
                     "Black Marble 2016 (Joshua Stevens, NASA Earth Observatory; Suomi NPP VIIRS data, Miguel Román, " +
                     "NASA GSFC). Use here implies no endorsement by NASA.",
+                "Sharper close-up imagery, when turned on: EOxCloudless 2016 (cloudless.eox.at) by EOX IT " +
+                    "Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016 & 2017), " +
+                    "from EOX::Maps (maps.eox.at).",
                 "Built with SDL3, libcurl, Mbed TLS, mpg123, faad2, libogg, libvorbis, Opus, libFLAC, " +
                     "stb_image, Jetpack Compose and Material Icons.",
             )

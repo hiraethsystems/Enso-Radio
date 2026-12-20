@@ -3182,3 +3182,699 @@ here).
   tested on the phone by Aisling.
 - 0.9.0 has a different app ID, so 0.9.1 installs beside it, not over it.
   The release notes and README say how to copy files across.
+
+## Catching up with Linux 0.9.3: comparison and plan (agreed, 2026-12-18)
+
+Android 0.9.1 (build 24) against Linux 0.9.3 (build 55). Linux has had
+builds 48 to 55 since the split; Android hasn't had A5 yet.
+
+**Where they stand**
+
+| Feature | Linux 0.9.3 | Android 0.9.1 |
+|---|---|---|
+| Globe, place dots, tuning by crosshair | Yes | Yes (touch, haptic tick) |
+| Imagery to level 6 (~600 m) | Bundled | Optional download (`globe-1`) |
+| Night side, city lights, real-time terminator | No | Yes (`core/sun.c`) |
+| Sharper imagery, levels 7-12 (EOxCloudless 2016, ~10 m, online, cached) | Yes, off by default | **No** |
+| Map lines: coasts, borders, lakes, rivers (`earth-lines.pack`, 16.5 MB) | Yes | **No** |
+| Place names: countries and 162,000 towns (`earth-names.txt`, 5.9 MB) | Yes | **No** |
+| Formats: MP3, AAC/HE-AAC, Vorbis, Opus, FLAC, HLS; now playing | Yes | Yes |
+| Browse by country/town/genre, favourites, recent, search | Yes | Yes |
+| Stations Here: every station at a place, filtered by name, genre, format | Yes | The Here tab, **no filter** |
+| Hold: browsing the globe doesn't change the station | Yes | **No** |
+| Back to the playing station | Yes | **No** |
+| Random Place | Yes | **No** |
+| Website for the station playing | Yes | Yes (Now Playing) |
+| Auto-play when the crosshair rests, as a setting | Yes | Always on, **no setting** |
+| `import/` folder (M3U/M3U8/PLS), Unplaced | Yes | **No**: only `stations.txt` is read |
+| Place This Station (give an unplaced one a town) | Yes | **No** |
+| Add Station by Address | Yes | **No** |
+| Open with Ensō Radio (M3U/PLS files and links) | n/a | **No** (A5) |
+| Download Station List (Radio Browser, `core/rb_build.c`) | Yes | **No** (A5) |
+| Station properties | Properties window | Mostly in Now Playing |
+| Background playback, lock screen, Bluetooth, audio focus | n/a | Yes |
+| Looks, interface size, sticking windows, open maximised | Yes | Not needed (Material 3) |
+
+**`core/` drift:** Linux has `placenames.c`, `webtile.c` and `stick.c`
+(desktop only, not wanted), and newer `search.c` (`stations_filter`) and
+`track_info.c` (`notes_format`), about 80 lines apart. Android has
+`sun.c`, which Linux doesn't. The tests come with them
+(`test_placenames.c`, `test_webtile.c`).
+
+**Plan: four milestones, P1 to P4.** Each ends with headless checks, a
+NOTES section and a commit; **[me]** marks a phone checkpoint. What users
+can't do at all comes first, then the globe.
+
+- **P1. Your stations** (this is A5). Bring in `core/` from Linux
+  (`search.c`, `track_info.c`, `placenames.c`, `webtile.c` and their
+  tests) so later steps share one core. Load `import/` as on Linux, with
+  Unplaced in Browse. Add Station by Address (search bar menu). Place
+  This Station (town picked by search). Open with Ensō Radio: intent
+  filters for `.m3u`, `.m3u8` and `.pls` files and `http(s)` links to
+  them. Download Station List: the Linux options on one page, run on its
+  own thread with a partial wake lock as the globe download is, writing
+  `stations-new.txt` and a summary, then Replace My Station List with a
+  backup. **[me]** adding, placing, opening a playlist from another app,
+  a full download on the phone.
+- **P2. Browsing without losing the station.** Hold (pin on the mini
+  player and in Now Playing; while held, tuning a place lists its
+  stations instead of playing), Back to Playing Station, Random Place, a
+  filter in the Here tab (`stations_filter`), an Auto-play setting, and a
+  station details sheet (long-press a row): Favourite, Website, Copy
+  address, Place This Station. **[me]** how Hold and Random feel.
+- **P3. Map lines and place names.** Port `maplines.c` and `maplabels.c`
+  to OpenGL ES 3 (lines as screen-width triangles; names drawn natively
+  with the existing text libraries, measured on the phone). Settings: Map
+  lines, Place names. The country rules from CLAUDE.md are already in the
+  data (`tools/make_map.py` from Linux). **[me]** the look, and how
+  smoothly it spins on the phone.
+- **P4. Sharper imagery.** `core/webtile.c` and a libcurl downloader as
+  `tilenet.c`, cache in the app's cache folder (1 GB, oldest first;
+  Android may clear it), the same pacing towards EOX, the credit on the
+  globe and in About, off until turned on in Settings. Levels 7-12 work
+  with or without Full detail. **[me]** the close-up look and speed on
+  mobile data.
+
+Then a release (0.9.2) once P1-P4 are tested, and A7 (F-Droid) as before.
+
+**Decided by Aisling (2026-12-18):** the plan as written, and both
+proposals below: the map files go in the APK, and the sharper imagery
+works as on Linux, off by default.
+- P3 adds `earth-lines.pack` (16.5 MB) and `earth-names.txt` (5.9 MB):
+  Natural Earth (public domain) and GeoNames (CC BY 4.0, credited in
+  About). Proposed: in the APK, about 22 MB more (117 to about 139 MB).
+- P4 uses an outside server (tiles.maps.eox.at), which sees the phone's
+  IP address and the areas viewed; imagery CC BY 4.0 (2016 only).
+  Proposed: as on Linux, off by default, said plainly in Settings and the
+  README.
+- No new libraries are expected for P1-P4.
+
+## P1: your stations (build 25, 2026-12-19)
+
+The first milestone of the plan above (and the old A5).
+
+**`core/` from Linux 0.9.3:** `placenames.c`, `webtile.c`, the station
+filter (`stations_filter`) and `notes_format`, with their tests. `stick.c`
+is left out (desktop windows). 4,871 checks pass on the PC and on the
+emulator.
+
+**The list can change while the app runs.** Until now the library was
+read-only once loaded, and the interface read it from any thread without a
+lock. Now:
+- The main loop owns it and rebuilds it (`reload_library`, `CMD_RELOAD`)
+  from `stations.txt` and `import/` (`playlist_dir_source`, as on Linux).
+  The new library is built first, then swapped in under a write lock
+  (`SDL_RWLock`), so the interface waits only for the swap. The build
+  itself runs on the loop, though: 0.8 s for 67,000 stations on the
+  emulator, during which the globe stands still. Building on another
+  thread would hide that; not done yet.
+- The interface's JNI calls (`ui_jni.c`) read it between `app_lib_read()`
+  and `app_lib_done()`. Writes to the station files go through a files
+  lock.
+- Station and place numbers change with each rebuild. The playing station
+  is found again by its address (it stops if it has gone);
+  `MainActivity.libraryReady` tells the interface, which clears its cached
+  rows and raises `UiState.libVersion`, which every list's `remember` keys
+  on. The Station and Place pages hold a station by its address, and an
+  open country or genre in Browse is found again by name.
+- After a rebuild the place under the ring counts as already tuned, so
+  reloading never starts it playing (`globeview_library_changed`).
+
+**What's new for the user:**
+- **Browse, Unplaced:** stations from `import/` without a town, with the
+  file each came from. Touch and hold any station for its **Station**
+  page: Play, Favourite, Copy address, website, notes, the file and line it
+  came from, and **Give it a town** if it has none.
+- **Give it a town** (Place This Station): find a town already in the list
+  (fills in the town, country and position) or type them. It appends a
+  line to `stations.txt` (`imported from <file>` in its notes), which hides
+  the `import/` entry, as on Linux. The globe flies there; whatever is
+  playing carries on.
+- **Add station by address** (menu): name and address, into
+  `import/added-by-url.m3u`; it plays straight away and Browse opens at
+  Unplaced. An address already in the list just plays.
+- **Open with Ensō Radio** (`Opener.kt`): intent filters for M3U, M3U8 and
+  PLS by MIME type (files and links) and for links ending in `.m3u`,
+  `.m3u8` or `.pls`.
+  - A link is added by its address, as above; the player already follows
+    playlist links and plays HLS links as streams.
+  - A file is copied into `import/` under a free name and its first station
+    plays. An HLS stream's own playlist (`#EXT-X-` lines) is refused with a
+    message, as it only plays from its address.
+  - An intent that starts the app waits until the list has loaded.
+- **Download station list** (menu): the Linux code (`list_download.c`,
+  unchanged but for the folders in `fs.c`) on its own thread, with the
+  Linux options and defaults on one page, progress, Stop, the summary, then
+  **Replace my station list** (old list kept as
+  `stations-backup-<date>.txt`) or **Keep my list**. A partial wake lock is
+  held while it runs. Credits: Natural Earth added to About.
+- The sheet rises to half height when the app sends you to a list
+  (Unplaced).
+
+**Checked on the emulator:**
+- Opening a PLS link (running and from a cold start): added, list
+  rebuilt, playing in 2 s.
+- Opening a PLS file: copied to `import/soma.pls`, two stations under
+  Unplaced, the first playing.
+- Giving one a town (found "Swansea" in the list): line appended, the globe
+  flew to Swansea, the other station kept playing, Here listed it.
+- Download station list for Ireland (233 stations, GeoNames and borders
+  downloaded and cached) and Replace; then the whole directory (67,549
+  stations, 139 pages, about 5 minutes) and Replace (backup `-2`, list
+  rebuilt in 0.8 s, favourites and imports kept).
+- Landscape. The app compiles with no Kotlin or C warnings, and the
+  `r8test` build (release with R8) builds.
+
+**Known issues:**
+- **Memory while building a downloaded list:** native memory peaked at
+  about 670 MB for the whole directory (Radio Browser's JSON in memory),
+  back to 75 MB afterwards. Fine on the S25 Ultra; a phone with 4 GB or
+  less might have the app stopped by Android part-way. Untested; a smaller
+  download (a few countries, or Most stations) needs far less.
+- **Leaving the app during a download:** it carries on in the background
+  while Android keeps the app (the wake lock keeps the phone awake), but
+  Android may stop a background app it needs memory for. Untested on the
+  phone; Samsung's battery management may differ.
+- **Web links open in the browser by default:** a link tapped in Chrome or
+  another browser stays there unless you pick Ensō Radio with "Open with"
+  (only verified app links skip the browser, and these are other people's
+  sites). Links from other apps offer a choice as usual.
+- **Phones in landscape:** the side panel has little room left under the
+  Browse chips, so the lists there are cramped (true of every tab before
+  P1 too). To fix in P2.
+- The globe stands still for the rebuild after a change (0.8 s with the
+  whole directory on the emulator).
+
+### After the P1 checkpoint (build 26, 2026-12-19)
+
+Aisling tried build 25 on the phone: the download, Replace and the rest
+worked. Three things to change, all done in build 26:
+
+- **A hole at the top of the globe.** Seen from about 50°N, wedges round
+  the North Pole were missing and the atmosphere showed through. The test
+  that picks which tiles are in view measured the distance to a lat/lon
+  box from the nearest point at the camera's own latitude. For a box on
+  the far side of a pole, the nearest point is round the pole, much
+  closer, so those tiles were judged out of view and not drawn. Now the
+  test checks each edge properly (`box_angle_from` in `earth.c`). Checked
+  against brute force over 20,000 random boxes and points: it never says
+  a box is further than it is. Screenshots over both the Atlantic and the
+  Arctic show the polar caps whole. The same test chooses which tiles
+  need night imagery, so that is right near the poles now too.
+- **Settings › Globe › Daylight everywhere** (off by default): the whole
+  Earth lit, no night side or city lights. Night tiles aren't loaded
+  while it's on. Kept by both the interface (SharedPreferences) and the
+  native side (config `[globe] all_day`), so the first frame is already
+  right.
+- **Station dots lost over city lights.** The dots' dark rim is wider and
+  darker (16% of the dot's colour instead of 35%, from 62% of the radius
+  instead of 66%), so the amber dots keep an edge over bright cities.
+  Whether that is enough is for the phone [me].
+
+Also:
+- The download summary wraps instead of scrolling sideways (on the phone
+  the long lines looked cut off).
+- "codec UNKNOWN not selected" and "codec unknown not selected" were two
+  lines for the same thing (Radio Browser writes "UNKNOWN" or nothing);
+  now one, in both `core/rb_build.c` and `tools/rb_to_stations.py`. Both
+  tools still give the same output (checked on a small made-up snapshot;
+  the full `tests/compare_listtool.sh` needs a saved snapshot, not on
+  this PC). The Linux app's copy needs the same change.
+
+## P2: browsing without losing the station (build 27, 2026-12-19)
+
+As on Linux, fitted to touch:
+
+- **Hold.** A pin on the mini player and in Now Playing. While held, the
+  ring resting on a place doesn't change the station, and tapping a dot
+  only turns the globe there (its stations show in the Here tab). Picking
+  a station from a list still plays it, and it stays held. Stop lets go,
+  and so does the station leaving the list on a reload. The native side
+  owns the state (`hold` in `main.c`); the interface clears its pin when
+  it sees the station stop.
+- **Back to the playing station:** a small round button on the globe,
+  under the search bar, shown only while the ring is somewhere else.
+  Also "Show on globe" in Now Playing.
+- **Random place:** the other round button (always there). A random place
+  with stations, and a random one of its stations plays, unless one is
+  held, when it only shows the place.
+- **Settings › Globe › Play the place under the ring** (on by default,
+  Linux's "Play the place under the crosshair"; config `[globe]
+  auto_tune`, as on Linux). Off, a place plays when its dot is tapped or
+  a station is picked from a list. The ring's progress arc only shows
+  when resting would play.
+- **A filter in the Here tab** for places with 8 or more stations
+  (London has 527): name, genre or format, with `stations_filter` from
+  `core/search.c`. It's the list's first row, so it scrolls away with it.
+- The **station details** page from a long press was already done in P1.
+- **Landscape on phones.** When the panel is under 560 dp tall, the search
+  bar and place row slide away as a list scrolls up and come back as it
+  scrolls down; the player and tabs stay. Taller panels (tablets) are as
+  before. The build number isn't in the short panel; it's in About.
+
+Checked on the emulator: Hold kept a London station through Random
+place (to Mexico) and the ring resting there; Back to the playing
+station flew back; Random with Hold off played a station in Ecuador;
+the landscape header slid away and back; portrait buttons sit under the
+search bar. Not checked: Auto-play off (a small change in the dwell
+check; for the phone), and how all this feels to use **[me]**.
+
+## P3: map lines and place names (build 28, 2026-12-19)
+
+**Data.** `tools/make_map.py` comes over from Linux unchanged except that
+it writes to `build-earth/` (next to the imagery, not in git). The files
+are the ones Linux 0.9.3 ships: `earth-lines.pack` (16.5 MB, Natural
+Earth 1:10m, public domain) and `earth-names.txt` (5.9 MB, Natural Earth
+country positions and GeoNames towns, CC BY 4.0). The build stops with
+the command to make them if they're missing. The APK grows by about 21 MB.
+Credits are in About and the README.
+
+**Map lines** (`maplines.c`): Linux's code with the shaders in GLSL ES
+3.00 (instanced quads widened in the vertex shader work the same in ES 3)
+and the file read through SDL, so it comes straight from the APK. Lines
+are 1 dp wide (Linux: 1 px at 100%), dashes 8-16 dp. On a lost GL context
+the buffer is built again from the file. Crimea, Gaza and the Occupied
+West Bank, the UK's nations: as in the data (CLAUDE.md's rules).
+
+**Place names** (`maplabels.c`): Linux's choice of names (by zoom, most
+important first, a name already shown keeps its spot, nothing overlaps)
+with Android drawing the text. Each name is drawn once by Android's text
+engine (`MainActivity.renderLabel`: the phone's fonts, so every script and
+right-to-left text work, following the phone's font size up to 130%) into
+a texture; up to 384 are kept (about 14 MB of GPU memory), the oldest
+reused, and 10 new ones are drawn a frame so a big zoom doesn't stall a
+frame (the rest follow over the next few frames; names wait in order
+rather than let a lesser one take a spot for a frame). This needs no font
+files in the APK and no text libraries linked: the plan said "the
+existing text libraries", but Android's own engine does the job better
+here. Countries 13 dp bold in warm yellow, towns 12.5 dp white, both with
+a dark outline; towns without stations get a small mark. The place under
+the ring isn't named on the globe (the interface names it below the
+ring), and that area is kept clear.
+
+**Settings › Globe:** Map lines, Place names (both on by default; config
+`[globe] lines` and `names`, as on Linux).
+
+Checked on the emulator: screenshots over the British Isles, London at
+120 km and Ukraine look right (names in place, no overlaps, Crimea's
+lines as they should be). The emulator draws in software, and there the
+lines cost about 0.8 s a frame (names nearly nothing), so spinning there
+is slow; a phone's GPU is far faster at this, and Linux draws the same
+way smoothly on modest hardware, but how it spins on the phone is
+**[me]**. If it isn't smooth, the fix is fewer points at the whole-globe
+view (a coarser level of detail in `make_map.py`).
+
+Found while porting: the Linux app has the same tile visibility bug that
+left holes round the poles here (fixed in build 26); its `box_angle` in
+`linux/earth.c` needs the same change.
+
+## P4: sharper close-up imagery (build 29, 2026-12-19)
+
+As on Linux (Linux 0.9.3 notes, "Sharper imagery and Settings"), with the
+same source, server, pacing and licence: **EOxCloudless 2016** from EOX's
+public tile server (tiles.maps.eox.at, layer `s2cloudless`), about 10 m a
+pixel, CC BY 4.0. Don't switch to a newer year without checking the licence
+again (2018 and later are non-commercial only). Nothing bundled, so the APK
+doesn't grow.
+
+- **Off until turned on** in Settings › Globe › Sharper close-up images,
+  which says plainly that EOX's server sees the phone's IP address and which
+  areas are looked at. Until Settings has been opened once, the globe shows a
+  one-line hint when it would be used ("see ⋮ › Settings").
+- **Credit:** EOX's own wording, on the globe whenever their imagery is drawn
+  (just above the sheet in portrait, at the bottom of the globe in
+  landscape), and in About and the README.
+- **Downloader:** `tilenet.c` is Linux's, unchanged but for its comment.
+  libcurl with the APK's certificate bundle, one thread, 4 tiles at a time,
+  120 in a burst then 6 a second, coarse tiles first and from the middle of
+  the view out, backing off 5 s doubling to 5 min after a failure.
+- **Kept tiles:** in the app's cache folder (`cache/imagery/`, internal
+  storage, not reachable over USB), 1 GB by default (250 MB to 5 GB in
+  Settings), the longest unseen deleted first; Delete images empties it.
+  Android may also empty it when storage runs low, which only means
+  downloading again.
+- **Levels:** everything past the packs' deepest level, up to level 12:
+  7-12 with Full detail installed, 6-12 without it.
+- **Renderer** (`earth.c`): the day layer goes past the packs' levels when it
+  is on. Tile keys were re-laid to fit level 12 (x up to 8191). Downloaded
+  tiles are drawn in the same pass as the rest, with the pack's tile in a
+  third texture: where the server has no picture (open sea, Antarctica) the
+  tile is transparent and the pack shows, the colours are matched to the
+  pack's as on Linux (brightness and some of the hue averaged over about
+  10 km, the pack's sea in wide views), and a tile fades in over the pack's
+  imagery in 0.35 s (over sharper imagery already shown it simply replaces
+  it). Tiles from level 7 are placed from their own corner in the vertex
+  shader, as on Linux, since single precision over the whole Earth is metres
+  out. The night side and city lights are unchanged.
+
+Checked on the emulator: London at 20 km and Land's End at 45 km draw sharp
+(Regent's Park, the Thames bridges, Cornish fields), with the credit above
+the sheet; open sea shows the pack's; tiles are kept (54 files, 3-4 MB for a
+city view) and used again after a restart; turned off, the globe shows the
+pack's imagery and the hint; Settings shows the kept size, and Delete images
+emptied it (100 files). No compiler warnings; core tests 4871 checks, 0
+failures.
+
+**Known:**
+- A faint brightness step along some tile edges (seen at 5.625° W near
+  Penzance): fixed in build 30, below. Linux still has it.
+- Patches of haze and cloud, and muddy coastal water, are in the source.
+- Not tried on the emulator: without Full detail (downloads then start at
+  level 6), landscape placement of the credit, and a lost GL context with
+  downloaded tiles shown.
+
+## Build 30 (2026-12-20): seam fix, About, How to use
+
+Owner's tests of builds 27-29 passed. Then:
+
+- **Seam along tile edges fixed.** The colour matching took its 10 km
+  averages from each tile's own mipmaps, so at a tile edge each side averaged
+  only its own pixels and the two sides could get different gains: a visible
+  step in brightness. Now every day tile keeps a 32 x 32 grid of block
+  averages on the CPU (made when it is decoded, opaque pixels only, 3 KB a
+  tile), and `field()` reads the average at any point by interpolating
+  between the four nearest blocks, from whichever tiles they are in. Each
+  downloaded tile gets a 5 x 5 lattice of these (pack's and EOX's), which the
+  vertex shader interpolates; neighbours compute the same values along their
+  shared edge, so the matching is continuous. A neighbour not loaded yet is
+  asked for and left out meanwhile. Checked at the Penzance view: the step on
+  the land is gone. What can still show is a faint edge in the sea where EOX
+  has a picture for one part of a tile and none for the next (the pack's sea
+  shows through the gap); that's in the source's coverage. **Linux:** the
+  same fix applies to `linux/earth.c`.
+- **About** now lists what the app does, and points to How to use.
+- **How to use** (⋮ › How to use, `Help.kt`): short plain instructions for
+  the globe, finding stations, playing (pin, background controls), your own
+  stations and Settings. Keep it in step when features change.
+- Removed an unused variable warning in `maplabels.c`.
+
+## Build 31 (2026-12-20): occupied territory, Tibet, Chinese names
+
+**Found by the owner on the phone:** "Радио Комета Донецк 98.6 FM" was in
+Donetsk, Rostov Oblast, Russia (a real mining town on the border), not
+Donetsk, Ukraine; Lhasa had no stations at all. The owner's decisions that
+followed (2026-12-20), on top of the rules in CLAUDE.md:
+
+- **Same country as before occupation:** occupied Ukraine; Abkhazia and
+  South Ossetia (Georgia); Transnistria (Moldova); Northern Cyprus
+  (Cyprus); the Golan Heights (Syria).
+- **Named in their own right**, like Gaza and the Occupied West Bank:
+  Tibet (the Tibet Autonomous Region, GeoNames CN.14), East Turkestan
+  (Xinjiang, CN.13), West Papua (Indonesia's six Papua provinces), Western
+  Sahara, and East Jerusalem (labelled Occupied West Bank, its place
+  named East Jerusalem).
+- **No occupied territory or town in it goes by its occupier's name.**
+  Gaza and the West Bank are never attributed to Israel.
+
+**What changed, in `tools/rb_to_stations.py` and `core/rb_build.c` alike**
+(checked line for line by `tests/compare_listtool.sh` on the 22 November
+snapshot, all 8 configurations):
+
+- *Stations without coordinates listed under the occupier*
+  (`OCCUPIED_FROM`): Russia → Ukraine, Georgia, Moldova; Türkiye →
+  Cyprus; Israel → Palestine, Syria; Morocco → Western Sahara. A town in
+  the name is looked for in the occupied country too and wins over a
+  smaller namesake; then a town or region given as the region; then words
+  (`OCCUPIED_WORDS`: krym, dnr, южная осетия, kktc, palestine, golan...),
+  each placed at a town. Only in the occupied regions, so "Baltiyskiy
+  Bereg" (Kaliningrad) doesn't go to Berehove.
+- *Labels by position* (`territory()`): Tibet, East Turkestan and West
+  Papua by GeoNames region (the nearest town within 15 km, or 60 km if it
+  is on the same side of a border); Western Sahara by GeoNames country;
+  East Jerusalem (a hand-drawn outline: Jerusalem east of the 1949 line,
+  approximate to a few hundred metres, since Natural Earth puts it in
+  Israel) and the Golan (between Natural Earth's 1967 line and the
+  ceasefire line) by outline. Palestine's Country-wide place is in the
+  West Bank, so it is labelled Occupied West Bank.
+- *Town names* (`TOWN_NAMES`, `shown_name()`): Tibetan names for China's
+  spellings in Tibet (Shigatse, Chamdo, Nagchu, Gyantse, Chushur...),
+  Uyghur names in East Turkestan (Ürümchi, Qumul, Yarkand, Sanji,
+  Chöchek...), Port Numbay for Jayapura, El Aaiún for Laayoune, Akhali
+  Atoni for Novyy Afon, Grigoriopol, Frontove. Places China founded or
+  named with no local name (Bayi, Chengguan, Chinese district names) and
+  Israeli settlements (GeoNames' STLMT, plus 19 it codes as ordinary
+  towns, `SETTLEMENTS`) never name a place. In Palestine the nearest town
+  names a place, not the biggest nearby (which was Ma'ale Adumim, or
+  "Battir": GeoNames' name for Beitar Illit, for Bethlehem). GeoNames
+  already uses Ukrainian names in occupied Ukraine, Greek ones in
+  Northern Cyprus, Georgian ones in Abkhazia and South Ossetia, Romanian
+  ones in Transnistria.
+- *Chinese and Japanese names* (`han_scan()`): they have no spaces, so
+  town names were never found in them, and two-character names (拉萨
+  Lhasa, 北京) weren't stored at all. Now runs of Han characters are read
+  longest match first, a province's characters not read again (黑龙江都市
+  is Heilongjiang, not the town 江都市); Chinese province names and
+  "xizang" are region aliases; everyday words that are also town names
+  (中心 "centre", 青年 "youth", 东方 "Oriental"...) are stopwords. This
+  placed most of China's, Taiwan's and Hong Kong's Country-wide stations.
+
+**Map** (`tools/make_map.py`): no line across Cyprus; the Golan's 1967
+line and Western Sahara's border at 27°40'N are borders (Natural Earth's
+disputed-areas file), the ceasefire line and the Moroccan wall dashed;
+Tibet and East Turkestan have borders where they meet the rest of China
+(Natural Earth 1:10m provinces, a new build-time input: public domain,
+41 MB, not shipped); Tibet, East Turkestan, West Papua and East Jerusalem
+are named; town names as above. earth-lines.pack is 16.5 MB (about
+30 KB more), earth-names.txt 5.9 MB.
+
+**Bundled list** rebuilt from the same 22 November snapshot (today's builder
+first reproduced the shipped list line for line); header now "for Android
+0.9.1". 759 stations changed, none added or removed: 613 within China
+(town found), 56 to East Turkestan, 40 within Taiwan, 17 Russia →
+Ukraine, 10 to Tibet, 9 within Hong Kong, 6 Palestine → Occupied West
+Bank, 4 West Bank towns renamed (Bethlehem, East Jerusalem), and one each
+to West Papua, Georgia (South Ossetia), and within India and Macao.
+Nothing in the snapshot placed the five Turkish Cypriot stations (no
+region, a shared website), so they stay in Cyprus's Country-wide place.
+
+**The phone's own `stations.txt` is never overwritten**: Download station
+list (which uses `core/rb_build.c`), or deleting the file, gets the fix.
+
+**Linux:** the same changes apply to its copy of both tools, its map files
+and its bundled list.
+
+## Build 32 (2026-12-20): placeholder positions
+
+Download station list on the phone (build 31) gave 2,448 stations no place
+name. Radio Browser now gives many stations their country's middle as a
+position, rather than none: 872 in Brazil at exactly −14.2350, −51.9253,
+and hundreds more in Venezuela, Argentina, Canada and Indonesia, plus US
+state middles. They sat in empty country as a pile of dots you couldn't
+tell apart. The 22 November snapshot behind the bundled list has almost
+none, so the bundled list is unchanged.
+
+**The rule (Aisling's decision):** a position that 5 or more stations share
+exactly, with no town within the city distance (30 km), is a placeholder
+and counts as no position. Those stations are placed like any station
+without coordinates: another stream of the same station, their region, a
+town or region in their name, or the country's Country-wide place. Their
+notes say "(Radio Browser's position is a placeholder many stations
+share)". In lists built without `--without-coords` (the Vita's) they are
+left out, as stations without coordinates are.
+
+**Checked:** on a fresh snapshot (20 December, 69,000 stations) stations
+with no place name went from 2,446 to 67; 2,644 stations moved, about 600
+of them into a town named in the station's name (Rádio Curitiba, CBN
+Caruaru, Jeay FM Larkana), the rest into Country-wide places or their
+state's capital. No station was added or lost. The C and Python builders
+give the same lists on both snapshots. New tests in both.
+
+## Build 33 (2026-12-20): Edit station, English names
+
+Aisling asked to translate station names and show them beside the
+original, or instead of it.
+
+- **Edit** on the Station page (touch and hold a station): name, English
+  name, genre, website. **Change town** (was Give it a town, for unplaced
+  stations only) now works for any station. **Undo my changes** puts a
+  station back as the list has it.
+- **edits.txt** (`core/edits.c`, unit-tested): one line per station,
+  matched by stream address, `URL | Name | English name | Genre | Website |
+  Town | Country | Latitude | Longitude`; empty fields keep the station's
+  own value. Applied to the loaded stations before the library is built, so
+  everything (lists, search, the player, the notification) shows the
+  result. It's apart from stations.txt so Download station list keeps it.
+  A field the user didn't change isn't saved, so a new list's value shows
+  through.
+- **Give it a town now writes edits.txt**, not a line at the end of
+  stations.txt, so towns also survive a new list. Lines already added to
+  stations.txt by earlier builds keep working.
+- **Settings › Station names you've translated:** Both ("Радио МИР ·
+  Radio World", the default), English only, Original only. In English only
+  the Station page shows the original under the name. Search finds either
+  name in every setting (the sort key carries both).
+- **Checked on the emulator:** a hand-written edits.txt (2 stations
+  changed, in the log); search shows "РадиоКанск · Radio Kansk" moved to
+  Krasnoyarsk; the Edit page saved a genre and left the other fields
+  empty in the file; English only showed "Radio Kansk" with the original
+  beneath; Undo removed the line and put the station back in Kansk. Core
+  tests: 4,912 checks pass.
+- **Not done:** no translation service (none is allowed without asking);
+  build 34's Latin spelling can fill the English name as a start.
+
+## Build 34 (2026-12-20): Latin spelling
+
+- **Settings › Latin spelling** (off by default): names in another script
+  get a Latin spelling after them, "РадиоКанск (RadioKansk)", "拉萨综合广播
+  (la sa zong he guang bo)", in the lists, under the ring, in the player
+  bar and the notification. A station with an English name of its own
+  (build 33) shows that instead.
+- **Edit page:** when the name is in another script and the English name
+  is empty, "Start from the Latin spelling" fills it in, to correct by
+  hand.
+- **How:** Android's own ICU transliterator (`android.icu.text`,
+  "Any-Latin; Latin-ASCII"), part of the platform since Android 7: offline,
+  no new library. It spells, it doesn't translate; Chinese comes out as
+  toneless pinyin syllables, lower case.
+- **Not done:** search doesn't find stations by their Latin spelling (the
+  search is in the native code, which has no ICU). Typing the English name
+  you gave a station does find it.
+- **Checked on the emulator:** Kansk's station under the ring and in the
+  player bar; Lhasa's six Chinese-named stations in the Here list.
+
+## Build 35 (2026-12-20): sleep timer fades out
+
+The sleep timer was already on Now Playing (15, 30, 60, 90 minutes; I
+suggested it overnight without spotting that). This build improves it:
+
+- **Fades out** over the last 30 seconds (the player's output gain, which
+  had a `player_set_volume` waiting since the Linux port: `CMD_VOLUME`),
+  then stops and puts the volume back.
+- **Time left** in the player bar ("Sleep in 23 min · …") and as a
+  countdown in the notification's header (Android's chronometer).
+- **Checked on the emulator** with a debug-only test option
+  (`-e sleep_seconds N`): volume 99 → 3 % a second apart over 30 s, stop,
+  volume back to 100; the notification carried the countdown; the player
+  bar showed "Sleep in 5 min".
+- **Not checked:** how the fade sounds, and the countdown on the lock
+  screen of a real phone.
+
+## Build 36 (2026-12-20): Songs heard
+
+- **⋮ › Songs heard:** each new title a station sends while playing, newest
+  first, with the station and time. Tap to copy the title; touch and hold
+  to share it (Android's share sheet, so the user picks where it goes:
+  nothing is looked up online). Clear asks first.
+- **history.txt** in the user's folder, `2026-12-20 02:44 | РадиоКанск |
+  Foghat - Take It Or Leave It`, the newest 1,000; appended on a background
+  thread. A title that's blank, "-", the station's own name, or the same as
+  the last one isn't kept.
+- **Checked on the emulator:** playing Kansk's station wrote its title to
+  history.txt and the page showed it.
+- **Uncertain:** some stations send adverts or programme names as titles;
+  those go in the list too.
+
+## Build 37 (2026-12-20): Quick Settings tile
+
+- **The Ensō Radio tile** (Android's `TileService`, no library): shows the
+  station, lit while playing; tap to pause or play again. With nothing to
+  play (the app closed, or nothing played yet) it opens the app. Added from
+  the Quick Settings editor (pull down twice, the pencil).
+- Playback asks Android to refresh the tile whenever its state changes.
+- **Checked on the emulator** (`cmd statusbar add-tile` / `click-tile`):
+  with the app closed the tile opened it; with a station playing it paused,
+  and played again; the tile showed "РадиоКанск (RadioKansk)" and the lit
+  state. The emulator's `click-tile` only delivers taps while the panel is
+  open, so taps sent with it closed arrived late.
+- **Not checked:** how it looks in One UI's Quick Settings on the S25.
+
+## Build 38 (2026-12-20): Even volume
+
+- **Settings › Sound › Even volume** (off by default): brings quiet
+  stations up and loud ones down towards the same loudness.
+- **How** (`core/leveller.c`, unit-tested, applied in the player just
+  before SDL): measures the average level over about 3 s, ignoring silence
+  (below −50 dBFS, so pauses aren't boosted); moves the gain towards
+  −18 dBFS RMS, rising slowly (6 s) and falling faster (1.5 s), within
+  ±12 dB; and caps the gain so no peak goes past −0.2 dBFS, so it never
+  clips. Each station starts at 0 dB and is measured afresh. The log shows
+  the gain every half minute or so ("player: even volume +0.9 dB").
+- **Checked:** tests with test tones (−29 dB and −6 dB RMS both end within
+  1.5 dB of the target; the +12 dB limit; silence; no clipping). On the
+  emulator a music station ran between −0.5 and +2.6 dB.
+- **Needs ears:** whether it pumps on speech or quiet classical music, and
+  whether −18 dB suits your stations. Not a true loudness measure
+  (no K-weighting), which keeps it cheap.
+
+## Build 39 (2026-12-20): more local town names
+
+- Five more towns go by their own names: Qaghiliq (was Kageleke, Yecheng's
+  Uyghur name, also spelt Kargilik), Lopnur (Yuli), Baghrash (Bohu),
+  Koktokay (Fuyun, its Kazakh and Uyghur name) and Dzongka (Zongga,
+  Kyirong's seat). Both builders and the map's names.
+- **Why so few:** most of the towns still listed in Tibet and East Turkestan
+  are Tibetan or Uyghur names already, written in China's official spelling
+  of them (Xoixar, Zhowagoin, Kambaxoi), and a few hundred small Uyghur
+  townships carry only a Chinese transliteration (Bageqi, Kuiya) whose
+  Uyghur spelling I can't be sure of. I only changed names I'm sure of;
+  Aisling, or someone who knows the region, can add more to TOWN_NAMES.
+- No station is in these towns, so the bundled list is unchanged; the
+  map's names file changed in those five lines.
+
+## Build 40 (2026-12-20): release candidate for 0.9.2
+
+Release prep, overnight. `android/VERSION` stays 0.9.1 until Aisling
+decides the release; the release commit bumps it (and BUILD) as for 0.9.1.
+
+- **F-Droid metadata** in `fastlane/metadata/android/en-US/`: title, short
+  and full description (with what the app connects to and when), a
+  changelog (`changelogs/40.txt`, 500 characters, F-Droid's limit; rename it
+  to the release's versionCode), the 512-pixel icon from
+  `art/icon-source.jpg`, and four screenshots from the emulator (Ireland,
+  Dublin's stations, Lhasa with Latin spelling, the Edit page). 5.4 MB.
+- **Draft release notes:** `docs/release-notes-0.9.2.md`, for Aisling to
+  check.
+- **README:** the features of builds 33-38 and `edits.txt` and
+  `history.txt`.
+- **Reproducible:** two release builds from `gradlew clean` give APKs whose
+  contents, central directory and every byte outside the signing block are
+  identical; only the v2 signature differs, as each signing differs. So
+  F-Droid can rebuild the app and attach Aisling's signature.
+- **Release APK** `ensoradio-0.9.1-b40-release.apk`: 137,193,254 bytes,
+  `zipalign -c -P 16` passes, both native libraries have 16 KB LOAD
+  alignment, `libmain.so` has no build ID and no build paths
+  (`libandroidx.graphics.path.so` is AndroidX's prebuilt, as before).
+- **Tests:** core 4,919 checks on the PC and, cross-built with the NDK, on
+  the emulator; the list tool's 32 tests; C and Python builders the same in
+  all 8 configurations.
+
+### For the phone (Aisling), builds 33-40
+
+Already checked on the emulator: each feature below works there. What needs
+the phone:
+
+1. **Edit station:** touch and hold a station › Edit: give it an English
+   name, save; then Settings › Station names: Both, English only, Original
+   only. Change town on a placed station. Undo my changes.
+2. **edits.txt over USB:** look at it on a computer; it should read sensibly.
+   Then Download station list and Replace: your edits should still be there.
+3. **Latin spelling:** turn it on and look at a Russian, Greek, Arabic or
+   Chinese place (Lhasa has six).
+4. **Sleep timer:** 15 minutes, and listen to the last half minute fade.
+   Check the countdown in the notification and on the lock screen.
+5. **Songs heard:** listen for a while, then ⋮ › Songs heard; copy and
+   share one.
+6. **Quick Settings tile:** add it (pull down twice, pencil) and pause and
+   play from it, with the app open and closed.
+7. **Even volume:** turn it on and go between a quiet and a loud station;
+   listen for pumping on speech and quiet music.
+8. **The towns:** Qaghiliq, Lopnur, Baghrash, Koktokay and Dzongka on the
+   map with names on.
+9. **How to use and About** read well, and the new Settings rows fit.
+
+## Release 0.9.2 (beta), build 41 (2026-12-20)
+
+- Android catches up with Linux 0.9.3 (P1-P4) and adds editing, Latin
+  spelling, songs heard, the Quick Settings tile, Even volume and the
+  sleep timer's fade (builds 25-40), and places stations by where they
+  actually are (builds 31-32).
+- **The APK:** `ensoradio-0.9.2-b41-release.apk`, 137,193,258 bytes,
+  arm64-v8a only, versionCode 41, signed with the 0.9.0 certificate.
+  - SHA-256 `5850fb0a8cf96572eba45e123c51d195b6f1811f5f76626bb3f12709e9e2163b`.
+  - `zipalign -c -P 16` passes; `libmain.so` has 16 KB LOAD alignment, no
+    build ID and no build paths.
+- **Checked:** build 40 tested on the phone by Aisling; tests as for
+  build 40.
+- README: four screenshots from the F-Droid metadata in place of the one
+  in `docs/`, and brought up to date for 0.9.2.
+- The F-Droid changelog is `changelogs/41.txt`.
