@@ -3567,3 +3567,88 @@ Owner's tests of builds 27-29 passed. Then:
   the globe, finding stations, playing (pin, background controls), your own
   stations and Settings. Keep it in step when features change.
 - Removed an unused variable warning in `maplabels.c`.
+
+## Build 31 (2026-12-20): occupied territory, Tibet, Chinese names
+
+**Found by the owner on the phone:** "Радио Комета Донецк 98.6 FM" was in
+Donetsk, Rostov Oblast, Russia (a real mining town on the border), not
+Donetsk, Ukraine; Lhasa had no stations at all. The owner's decisions that
+followed (2026-12-20), on top of the rules in CLAUDE.md:
+
+- **Same country as before occupation:** occupied Ukraine; Abkhazia and
+  South Ossetia (Georgia); Transnistria (Moldova); Northern Cyprus
+  (Cyprus); the Golan Heights (Syria).
+- **Named in their own right**, like Gaza and the Occupied West Bank:
+  Tibet (the Tibet Autonomous Region, GeoNames CN.14), East Turkestan
+  (Xinjiang, CN.13), West Papua (Indonesia's six Papua provinces), Western
+  Sahara, and East Jerusalem (labelled Occupied West Bank, its place
+  named East Jerusalem).
+- **No occupied territory or town in it goes by its occupier's name.**
+  Gaza and the West Bank are never attributed to Israel.
+
+**What changed, in `tools/rb_to_stations.py` and `core/rb_build.c` alike**
+(checked line for line by `tests/compare_listtool.sh` on the 22 November
+snapshot, all 8 configurations):
+
+- *Stations without coordinates listed under the occupier*
+  (`OCCUPIED_FROM`): Russia → Ukraine, Georgia, Moldova; Türkiye →
+  Cyprus; Israel → Palestine, Syria; Morocco → Western Sahara. A town in
+  the name is looked for in the occupied country too and wins over a
+  smaller namesake; then a town or region given as the region; then words
+  (`OCCUPIED_WORDS`: krym, dnr, южная осетия, kktc, palestine, golan...),
+  each placed at a town. Only in the occupied regions, so "Baltiyskiy
+  Bereg" (Kaliningrad) doesn't go to Berehove.
+- *Labels by position* (`territory()`): Tibet, East Turkestan and West
+  Papua by GeoNames region (the nearest town within 15 km, or 60 km if it
+  is on the same side of a border); Western Sahara by GeoNames country;
+  East Jerusalem (a hand-drawn outline: Jerusalem east of the 1949 line,
+  approximate to a few hundred metres, since Natural Earth puts it in
+  Israel) and the Golan (between Natural Earth's 1967 line and the
+  ceasefire line) by outline. Palestine's Country-wide place is in the
+  West Bank, so it is labelled Occupied West Bank.
+- *Town names* (`TOWN_NAMES`, `shown_name()`): Tibetan names for China's
+  spellings in Tibet (Shigatse, Chamdo, Nagchu, Gyantse, Chushur...),
+  Uyghur names in East Turkestan (Ürümchi, Qumul, Yarkand, Sanji,
+  Chöchek...), Port Numbay for Jayapura, El Aaiún for Laayoune, Akhali
+  Atoni for Novyy Afon, Grigoriopol, Frontove. Places China founded or
+  named with no local name (Bayi, Chengguan, Chinese district names) and
+  Israeli settlements (GeoNames' STLMT, plus 19 it codes as ordinary
+  towns, `SETTLEMENTS`) never name a place. In Palestine the nearest town
+  names a place, not the biggest nearby (which was Ma'ale Adumim, or
+  "Battir": GeoNames' name for Beitar Illit, for Bethlehem). GeoNames
+  already uses Ukrainian names in occupied Ukraine, Greek ones in
+  Northern Cyprus, Georgian ones in Abkhazia and South Ossetia, Romanian
+  ones in Transnistria.
+- *Chinese and Japanese names* (`han_scan()`): they have no spaces, so
+  town names were never found in them, and two-character names (拉萨
+  Lhasa, 北京) weren't stored at all. Now runs of Han characters are read
+  longest match first, a province's characters not read again (黑龙江都市
+  is Heilongjiang, not the town 江都市); Chinese province names and
+  "xizang" are region aliases; everyday words that are also town names
+  (中心 "centre", 青年 "youth", 东方 "Oriental"...) are stopwords. This
+  placed most of China's, Taiwan's and Hong Kong's Country-wide stations.
+
+**Map** (`tools/make_map.py`): no line across Cyprus; the Golan's 1967
+line and Western Sahara's border at 27°40'N are borders (Natural Earth's
+disputed-areas file), the ceasefire line and the Moroccan wall dashed;
+Tibet and East Turkestan have borders where they meet the rest of China
+(Natural Earth 1:10m provinces, a new build-time input: public domain,
+41 MB, not shipped); Tibet, East Turkestan, West Papua and East Jerusalem
+are named; town names as above. earth-lines.pack is 16.5 MB (about
+30 KB more), earth-names.txt 5.9 MB.
+
+**Bundled list** rebuilt from the same 22 November snapshot (today's builder
+first reproduced the shipped list line for line); header now "for Android
+0.9.1". 759 stations changed, none added or removed: 613 within China
+(town found), 56 to East Turkestan, 40 within Taiwan, 17 Russia →
+Ukraine, 10 to Tibet, 9 within Hong Kong, 6 Palestine → Occupied West
+Bank, 4 West Bank towns renamed (Bethlehem, East Jerusalem), and one each
+to West Papua, Georgia (South Ossetia), and within India and Macao.
+Nothing in the snapshot placed the five Turkish Cypriot stations (no
+region, a shared website), so they stay in Cyprus's Country-wide place.
+
+**The phone's own `stations.txt` is never overwritten**: Download station
+list (which uses `core/rb_build.c`), or deleting the file, gets the fix.
+
+**Linux:** the same changes apply to its copy of both tools, its map files
+and its bundled list.

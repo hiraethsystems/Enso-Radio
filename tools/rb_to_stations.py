@@ -145,6 +145,138 @@ CROWN_DEPENDENCIES = {"IM": "Isle of Man", "JE": "Jersey", "GG": "Guernsey"}
 UK_TOWN_KM = 60.0  # far from a town (Highlands, islands): nearest UK town this close
 TERRITORY_TOWN_KM = 15.0
 CRIMEA_BOX = (44.3, 32.4, 46.2, 36.65)  # lat0, lon0, lat1, lon1
+# Occupied territory (the project owner's decisions, 2026-12-18 and
+# 2026-12-20): labels follow where a station is, whatever Radio Browser says.
+#
+# Stations without coordinates that Radio Browser lists under the occupying
+# country: placing them among its towns only put them in a namesake
+# ("Радио Комета Донецк" in Donetsk, Rostov Oblast) or in its Country-wide
+# place (Simferopol, Sevastopol). So for these, before the usual steps, a
+# town in the name is looked for in the occupied country too, and wins if
+# the listed country has none of that name or a smaller one; then a town or
+# region given as the station's region, if the listed country has none;
+# then words in the name or tags (OCCUPIED_WORDS: too short or too vague for
+# the usual steps), each placed at a town. Only in the occupied regions
+# (GeoNames admin1 codes; None for all of it), so a name that happens to
+# match a town elsewhere ("Baltiyskiy Bereg", Berehove) stays where it was.
+#   Russia: Ukraine (Crimea, Sevastopol, Donetsk, Luhansk, Zaporizhzhia,
+#     Kherson), Georgia (Abkhazia; South Ossetia, in Shida Kartli), Moldova
+#     (Transnistria).
+#   Türkiye: Northern Cyprus (the Famagusta, Kyrenia and Nicosia districts).
+#   Israel: Palestine (Gaza, the West Bank), Syria (the Golan Heights,
+#     Quneitra).
+#   Morocco: Western Sahara.
+OCCUPIED_FROM = {
+    "RU": (("UA", {"11", "20", "05", "14", "26", "08"}),
+           ("GE", {"02", "73"}),
+           ("MD", {"58"})),
+    "TR": (("CY", {"01", "02", "04"}),),
+    "IL": (("PS", None), ("SY", {"03"})),
+    "MA": (("EH", None),),
+}
+# Words (rfolded; a phrase matches whole words) -> (country, town).
+OCCUPIED_WORDS = {
+    "krym": ("UA", "Simferopol"), "крым": ("UA", "Simferopol"),
+    "crimea": ("UA", "Simferopol"), "dnr": ("UA", "Donetsk"), "днр": ("UA", "Donetsk"),
+    "lnr": ("UA", "Luhansk"), "лнр": ("UA", "Luhansk"),
+    "abkhazia": ("GE", "Sokhumi"), "абхазия": ("GE", "Sokhumi"), "аҧсны": ("GE", "Sokhumi"),
+    "apsny": ("GE", "Sokhumi"), "south ossetia": ("GE", "Ts\u2019khinvali"),
+    "южная осетия": ("GE", "Ts\u2019khinvali"), "transnistria": ("MD", "Tiraspol"),
+    "pridnestrovie": ("MD", "Tiraspol"), "приднестровье": ("MD", "Tiraspol"),
+    "пмр": ("MD", "Tiraspol"),
+    "kktc": ("CY", "Nicosia"), "kibris": ("CY", "Nicosia"),
+    "palestine": ("PS", "Ramallah"), "فلسطين": ("PS", "Ramallah"),
+    "west bank": ("PS", "Ramallah"), "gaza": ("PS", "Gaza"), "غزة": ("PS", "Gaza"),
+    "golan": ("SY", "Majdal Shams"), "גולן": ("SY", "Majdal Shams"),
+    "western sahara": ("EH", "Laayoune"), "sahara occidental": ("EH", "Laayoune"),
+    "sahrawi": ("EH", "Laayoune"),
+}
+# Labelled by their own names, by where a station is: by GeoNames region.
+TERRITORY_ADMIN1 = {
+    ("CN", "14"): "Tibet", ("CN", "13"): "East Turkestan",
+    ("ID", "36"): "West Papua", ("ID", "39"): "West Papua", ("ID", "PD"): "West Papua",
+    ("ID", "PT"): "West Papua", ("ID", "PE"): "West Papua", ("ID", "PS"): "West Papua",
+}
+TERRITORY_COUNTRY = {"EH": "Western Sahara"}
+TERRITORY_FAR_KM = 60.0  # far from a town: the nearest town this close names the region
+# East Jerusalem: Jerusalem east of the 1949 line, as far as the municipal
+# boundary Natural Earth draws. Approximate (a few hundred metres): Natural
+# Earth puts it in Israel. (lat, lon) ring.
+EAST_JERUSALEM = (
+    (31.809, 35.180), (31.825, 35.184), (31.827, 35.190), (31.826, 35.197), (31.819, 35.213),
+    (31.824, 35.216), (31.829, 35.254), (31.826, 35.265), (31.812, 35.256), (31.793, 35.260),
+    (31.770, 35.253), (31.749, 35.263), (31.742, 35.258), (31.722, 35.246), (31.718, 35.222),
+    (31.727, 35.185), (31.745, 35.185), (31.752, 35.205), (31.749, 35.218), (31.755, 35.232),
+    (31.765, 35.231), (31.772, 35.228), (31.778, 35.2265), (31.789, 35.2245), (31.795, 35.221),
+    (31.800, 35.212), (31.802, 35.196),
+)
+EAST_JERUSALEM_NAME = "East Jerusalem"
+# The Golan Heights held by Israel: between the 1967 line and the ceasefire
+# line (Natural Earth's disputed-areas and land boundary lines, simplified).
+GOLAN = (
+    (33.240, 35.604), (33.249, 35.635), (33.247, 35.666), (33.236, 35.660),
+    (33.213, 35.661), (33.150, 35.672), (33.077, 35.637), (33.052, 35.634),
+    (33.050, 35.621), (33.018, 35.588), (32.984, 35.620), (32.921, 35.615),
+    (32.909, 35.602), (32.875, 35.638), (32.865, 35.641), (32.794, 35.635),
+    (32.772, 35.641), (32.769, 35.635), (32.752, 35.634), (32.707, 35.595),
+    (32.682, 35.612), (32.744, 35.758), (32.828, 35.834), (32.854, 35.842),
+    (32.866, 35.838), (32.896, 35.850), (32.945, 35.888), (32.990, 35.859),
+    (33.085, 35.846), (33.099, 35.849), (33.112, 35.811), (33.127, 35.811),
+    (33.161, 35.833), (33.190, 35.830), (33.202, 35.808), (33.248, 35.804),
+    (33.273, 35.769), (33.312, 35.802), (33.334, 35.764), (33.360, 35.810),
+    (33.407, 35.821),
+)
+# In Palestine the nearest town names a place, not the biggest within
+# BIG_CITY_KM, and Israeli settlements never do (GeoNames' feature code STLMT,
+# and these it codes as ordinary towns): otherwise Bethlehem was "Battir"
+# (GeoNames' name for Beitar Illit) or Ma'ale Adumim. Settlements still count
+# for which side of a line a place is on.
+NEAREST_TOWN_COUNTRIES = {"PS"}
+SETTLEMENTS = {  # (country code as GeoNames has it, name)
+    ("PS", "Givat Zeev"), ("PS", "Oranit"), ("PS", "Beit El"), ("PS", "Ganei Modi'in"),
+    ("PS", "Itamar"), ("PS", "Karney Shomron"),
+    ("IL", "Modiin Ilit"), ("IL", "Ariel"), ("IL", "Talmon"), ("IL", "Hashmonaim"),
+    ("IL", "Revava"), ("IL", "Na'ale"), ("IL", "Nili"), ("IL", "Dolev"), ("IL", "Beit Horon"),
+    ("IL", "Giv'on HaHadasha"), ("IL", "Kfar NaOranim"),  # in the West Bank
+    ("IL", "H\u0331ispin"), ("IL", "Tel Qatsir"),  # in the Golan
+}
+# No town in occupied territory goes by its occupier's name (the project
+# owner's decision, 2026-12-20). GeoNames' names that are, by (country,
+# admin1, name): the local name, or "" for places the occupier founded or
+# named that have none (they never name a place; nearby towns do). Tibet:
+# Tibetan names, as usually written in English, for China's spellings;
+# East Turkestan: Uyghur names; West Papua, Western Sahara, Abkhazia,
+# Transnistria, Sevastopol: likewise. Kept in step with tools/make_map.py,
+# which uses it for the globe's names.
+TOWN_NAMES = {
+    ("CN", "14", "Ch\u00e9nggu\u0101n Q\u016b"): "", ("CN", "14", "Bayi"): "",
+    ("CN", "14", "Luobuqiongzi"): "", ("CN", "14", "Ritu"): "",
+    ("CN", "14", "Doilungd\u00eaq\u00ean"): "T\u00f6lung Dechen", ("CN", "14", "Qamdo"): "Chamdo",
+    ("CN", "14", "Xigaz\u00ea"): "Shigatse", ("CN", "14", "D\u00eaq\u00ean"): "Dechen",
+    ("CN", "14", "Lh\u00fcnzhub"): "Lhundrub", ("CN", "14", "Maizhokunggar"): "Meldro Gungkar",
+    ("CN", "14", "Damxung"): "Damshung", ("CN", "14", "Quxu"): "Chushur",
+    ("CN", "14", "Dagz\u00ea"): "Taktse", ("CN", "14", "Nagqu"): "Nagchu",
+    ("CN", "14", "Ny\u00eamo"): "Nyemo", ("CN", "14", "Jiangzi"): "Gyantse",
+    ("CN", "14", "Burang"): "Purang", ("CN", "14", "Motuo"): "Metok",
+    ("CN", "14", "Sajia"): "Sakya", ("CN", "14", "X\u00eagar"): "Shelkar",
+    ("CN", "14", "Mainling"): "Menling", ("CN", "14", "Dingqing"): "Tengchen",
+    ("CN", "14", "Biru"): "Driru", ("CN", "14", "Gangba"): "Khampa",
+    ("CN", "14", "Nangxian"): "Nang", ("CN", "14", "Konggar"): "Gongkar",
+    ("CN", "13", "\u00dcr\u00fcmqi"): "\u00dcr\u00fcmchi", ("CN", "13", "Shihezi"): "Shixenze",
+    ("CN", "13", "Huocheng"): "Qorghas", ("CN", "13", "Xinyuan"): "K\u00fcnes",
+    ("CN", "13", "Hami"): "Qumul", ("CN", "13", "Bole"): "Bortala",
+    ("CN", "13", "Changji"): "Sanji", ("CN", "13", "Tacheng"): "Ch\u00f6chek",
+    ("CN", "13", "Shache"): "Yarkand", ("CN", "13", "Wensu"): "Onsu",
+    ("CN", "13", "Wusu"): "Shixo", ("CN", "13", "Emin"): "Dorbiljin",
+    ("CN", "13", "Zepu"): "Poskam", ("CN", "13", "Luntai"): "B\u00fcg\u00fcr",
+    ("CN", "13", "Yanqi"): "Qarashahr", ("CN", "13", "Hotan"): "Khotan",
+    ("CN", "13", "Kuqa"): "Kucha",
+    ("CN", "13", "Jinshanlu"): "", ("CN", "13", "Xincheng"): "", ("CN", "13", "Xininglu"): "",
+    ("CN", "13", "Sandaohezi"): "", ("CN", "13", "Baijiantan"): "", ("CN", "13", "Yining"): "",
+    ("ID", "36", "Jayapura"): "Port Numbay", ("EH", "", "Laayoune"): "El Aai\u00fan",
+    ("GE", "02", "Stantsiya Novyy Afon"): "Akhali Atoni", ("MD", "58", "Hryhoriopol"): "Grigoriopol",
+    ("UA", "20", "Frontovoye"): "Frontove",
+}
 GAZA_MAX_LON = 34.6  # Gaza lies west of this, the West Bank east of it
 
 # Stations without coordinates (--without-coords) are placed, in order:
@@ -166,7 +298,12 @@ TOWN_STOPWORDS = {"reading", "sale", "deal", "march", "bath", "hyde", "mobile", 
                   "gold", "love", "smooth", "magic", "star", "sun", "kiss", "heart", "energy",
                   "capital", "central", "best", "good", "nice", "salsa", "jazz", "rock",
                   "victoria", "florence", "mix", "hit", "hits", "top", "rio", "santa", "san",
-                  "nova", "vida", "fe", "paz", "esperanza", "union"}
+                  "nova", "vida", "fe", "paz", "esperanza", "union",
+                  # Chinese words that are also town names: "media centre"
+                  # (融媒体中心), "Yangtze delta" (长三角), "youth", "Oriental"...
+                  "中心", "三角", "青年", "复兴", "人民", "中国", "中华", "华夏", "东方", "长江",
+                  "黄河", "城市", "新城", "都市", "中央", "民族", "国际", "和平", "光明", "幸福",
+                  "太阳", "新华", "金融", "生活", "文化", "经济", "音乐", "交通", "新闻"}
 # Words that make a region name too vague to find in a station's name.
 REGION_GENERIC = {"central", "centre", "center", "north", "northern", "south", "southern",
                   "east", "eastern", "west", "western", "capital", "coast", "island", "islands",
@@ -196,7 +333,14 @@ REGION_ALIASES = {
            "kansu": "15", "shansi": "24", "hupei": "12", "hupeh": "12", "fukien": "07",
            "kiangsi": "03", "kwangsi": "16", "shensi": "26", "honan": "09", "hunan": "11",
            "kweichow": "18", "yunnan": "29", "kirin": "05", "heilungkiang": "08",
-           "tsinghai": "06", "peking": "22", "inner mongolia": "20", "nei mongol": "20"},
+           "tsinghai": "06", "peking": "22", "inner mongolia": "20", "nei mongol": "20",
+           "xizang": "14",
+           "安徽": "01", "浙江": "02", "江西": "03", "江苏": "04", "吉林": "05", "青海": "06",
+           "福建": "07", "黑龙江": "08", "河南": "09", "河北": "10", "湖南": "11", "湖北": "12",
+           "新疆": "13", "西藏": "14", "甘肃": "15", "广西": "16", "贵州": "18", "辽宁": "19",
+           "内蒙古": "20", "宁夏": "21", "北京": "22", "上海": "23", "山西": "24", "山东": "25",
+           "陕西": "26", "天津": "28", "云南": "29", "广东": "30", "海南": "31", "四川": "32",
+           "重庆": "33"},
     "DE": {"bayern": "02", "hessen": "05", "nordrhein westfalen": "07", "nrw": "07",
            "niedersachsen": "06", "sachsen": "13", "sachsen anhalt": "14", "thuringen": "15",
            "baden wurttemberg": "01", "bw": "01", "rheinland pfalz": "08", "berlin": "16",
@@ -499,8 +643,10 @@ class Cities:
                 pop = 0
             key = (math.floor(lat), math.floor(lon))
             cc = parts[8]
-            # (lat, lon, name, country code, population, admin1 code)
-            self.cells.setdefault(key, []).append((lat, lon, name, cc, pop, parts[10]))
+            # (lat, lon, name, country code, population, admin1 code, the name
+            # it goes by: "" for settlements and places that never name one)
+            self.cells.setdefault(key, []).append(
+                (lat, lon, name, cc, pop, parts[10], shown_name(cc, parts[10], name, parts[7])))
             self.count += 1
             self.countries.add(cc)
             entry = (lat, lon, name, pop)
@@ -511,7 +657,8 @@ class Cities:
                 names += [clean(a, 60) for a in parts[3].split(",")]
             for n in names:
                 k = (cc, rfold(n))
-                if len(k[1]) >= 3 and pop > self.towns.get(k, (0, 0, "", -1))[3]:
+                if (len(k[1]) >= 3 or (len(k[1]) == 2 and all(map(is_han, k[1])))) and \
+                        pop > self.towns.get(k, (0, 0, "", -1))[3]:
                     self.towns[k] = entry + (parts[10],)
             rank = (parts[7] in ("PPLA", "PPLC"), pop)
             k = (cc, parts[10])
@@ -559,8 +706,22 @@ class Cities:
 
     def territory(self, lat, lon):
         """(country code, label) where the TERRITORY rule applies, else None."""
+        if in_ring(lat, lon, EAST_JERUSALEM):
+            return "PS", "Occupied West Bank"
+        if in_ring(lat, lon, GOLAN):
+            return "SY", "Syria"
         near = list(self._within(lat, lon, TERRITORY_TOWN_KM))
         town = min(near, key=lambda f: f[0])[1] if near else None
+        named = town
+        if not named:
+            far = list(self._within(lat, lon, TERRITORY_FAR_KM))
+            named = min(far, key=lambda f: f[0])[1] if far else None
+            if named and self.borders and self.borders.at(lat, lon) not in (named[3], None):
+                named = None  # across a border
+        if named and (named[3], named[5]) in TERRITORY_ADMIN1:
+            return named[3], TERRITORY_ADMIN1[(named[3], named[5])]
+        if named and named[3] in TERRITORY_COUNTRY:
+            return named[3], TERRITORY_COUNTRY[named[3]]
         if town:
             cc = town[3]
         else:
@@ -645,6 +806,14 @@ class Cities:
         """A town of NOCOORD_TOWN_POP or more in country cc (and region
         admin1, if given) named in a station name: (lat, lon), or None.
         Longest match first."""
+        town = self.town_record_in_name(name, cc, admin1)
+        return (town[0], town[1]) if town else None
+
+    def town_record_in_name(self, name, cc, admin1=""):
+        """town_in_name(), with the whole town record (population at 3)."""
+        town = self.han_scan(name, cc)[0]
+        if town and (not admin1 or town[4] == admin1):
+            return town
         words = rfold("".join(ch if ch.isalnum() else " " for ch in name)).split()
         for n in (3, 2, 1):
             for i in range(len(words) - n + 1):
@@ -653,12 +822,93 @@ class Cities:
                     continue
                 town = self.towns.get((cc, key))
                 if town and town[3] >= NOCOORD_TOWN_POP and (not admin1 or town[4] == admin1):
-                    return town[0], town[1]
+                    return town
         return None
+
+    def han_scan(self, text, cc):
+        """Chinese and Japanese names have no spaces between words: (town,
+        admin1 code) for the first town of NOCOORD_TOWN_POP or more and the
+        first region named in text's runs of Han characters, longest match
+        first at each place, a region's characters not read again
+        ("黑龙江都市" is Heilongjiang, not the town 江都市). Each may be
+        None."""
+        town = region = None
+        run = ""
+        for ch in text + " ":
+            if is_han(ch):
+                run += ch
+                continue
+            i = 0
+            while i < len(run) - 1 and not town:
+                for n in range(min(6, len(run) - i), 1, -1):
+                    key = rfold(run[i:i + n])
+                    if key in TOWN_STOPWORDS:
+                        continue
+                    t = self.towns.get((cc, key))
+                    if t and t[3] >= NOCOORD_TOWN_POP:
+                        town = t
+                        break
+                    code = self.regions.get((cc, key))
+                    if code:
+                        region = region or code
+                        i += n - 1
+                        break
+                i += 1
+            run = ""
+            if town:
+                break
+        return town, region
+
+    def admin1_of(self, lat, lon, cc):
+        """The admin1 code of the GeoNames town at exactly (lat, lon) in cc,
+        or ""."""
+        for c in self.cells.get((math.floor(lat), math.floor(lon)), ()):
+            if c[0] == lat and c[1] == lon and c[3] == cc:
+                return c[5]
+        return ""
+
+    def occupied_place(self, cc, country, name, region, tags):
+        """(lat, lon, how, country code) in occupied territory for a station
+        without coordinates that Radio Browser lists under the occupying
+        country cc (see OCCUPIED_FROM), or None."""
+        if not self.regions:
+            return None  # no admin1 file: the regions aren't known
+        def occupied(code, where):
+            return where is None or code in where
+        own = self.town_record_in_name(name, cc)
+        for to, where in OCCUPIED_FROM[cc]:
+            here = self.town_record_in_name(name, to)
+            if here and occupied(here[4], where) and (not own or here[3] > own[3]):
+                return here[0], here[1], "name_town", to
+        if region and not self.region_place(cc, region, country):
+            for to, where in OCCUPIED_FROM[cc]:
+                hit = self.region_place(to, region, self.borders_name(to))
+                if hit and occupied(hit[3] or self.admin1_of(hit[0], hit[1], to), where):
+                    return hit[0], hit[1], hit[2], to
+        text = " %s " % " ".join(
+            rfold("".join(ch if ch.isalnum() else " " for ch in name + " " + (tags or ""))).split())
+        targets = {to for to, _ in OCCUPIED_FROM[cc]}
+        for i in range(1, len(text)):
+            if text[i - 1] != " ":
+                continue
+            for words, (to, town) in OCCUPIED_WORDS.items():
+                if to in targets and text.startswith(words + " ", i):
+                    t = self.towns.get((to, rfold(town)))
+                    if t:
+                        return t[0], t[1], "name_region", to
+        return None
+
+    def borders_name(self, cc):
+        """A country's name, for region_place() (which skips it)."""
+        return (self.borders.names.get(cc, "") if self.borders else "") or cc
 
     def region_in_text(self, text, cc, country):
         """A region (or, in the UK, a county) named in a station's name or
         tags: (lat, lon), or None. Longest match first."""
+        code = self.han_scan(text, cc)[1]
+        if code:
+            c = self.seat(cc, code)
+            return c[0], c[1]
         words = rfold("".join(ch if ch.isalnum() else " " for ch in text)).split()
         for n in (4, 3, 2, 1):
             for i in range(len(words) - n + 1):
@@ -684,6 +934,10 @@ class Cities:
         sister = sisters.get((cc, fold(name)))
         if sister and sister[3] & hosts:
             return sister[0], sister[1], "sister", sister[2]
+        if cc in OCCUPIED_FROM:
+            hit = self.occupied_place(cc, country, name, region, tags)
+            if hit:
+                return hit
         hit = self.region_place(cc, region, country) if region else None
         if hit and hit[2] == "region_town":
             return hit[0], hit[1], "region_town", cc
@@ -792,20 +1046,46 @@ class Cities:
             same = [f for f in found if f[1][3] == country_code]
             if same:
                 found = same
+        found = [f for f in found if f[1][6]]
         if not found:
             return (None, None)
         near = [f for f in found if f[0] <= BIG_CITY_KM]
-        if near:
+        if near and country_code not in NEAREST_TOWN_COUNTRIES:
             d, c = max(near, key=lambda f: (f[1][4], -f[0]))
         else:
             d, c = min(found, key=lambda f: f[0])
-        return (c[2], d)
+        return (c[6], d)
 
 
 def fold(s):
     """Lower case without accents, for matching town names."""
     s = unicodedata.normalize("NFKD", s or "")
     return " ".join("".join(ch for ch in s if not unicodedata.combining(ch)).lower().split())
+
+
+def shown_name(cc, admin1, name, feature):
+    """The name a GeoNames town goes by in the list and on the globe: ""
+    for Israeli settlements and the places TOWN_NAMES drops."""
+    if feature == "STLMT" or (cc, name) in SETTLEMENTS:
+        return ""
+    return TOWN_NAMES.get((cc, admin1, name), name)
+
+
+def is_han(ch):
+    """A Han (Chinese, kanji) character."""
+    return "\u3400" <= ch <= "\u4dbf" or "\u4e00" <= ch <= "\u9fff" or "\uf900" <= ch <= "\ufaff"
+
+
+def in_ring(lat, lon, ring):
+    """Whether (lat, lon) is inside ring, a polygon of (lat, lon)."""
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        (ya, xa), (yb, xb) = ring[i], ring[j]
+        if (ya > lat) != (yb > lat) and lon < xa + (lat - ya) * (xb - xa) / (yb - ya):
+            inside = not inside
+        j = i
+    return inside
 
 
 def rfold(s):
@@ -1077,6 +1357,7 @@ def convert(stations, args, cities):
                 skip("coordinates in the open sea, no country to fall back on")
                 continue
             lat, lon, geo, new_cc = pos
+            moved = False
             if new_cc != cc:
                 # The position wins: the name Radio Browser uses for that
                 # country, or the borders file's when no station in the
@@ -1085,12 +1366,15 @@ def convert(stations, args, cities):
                     cities.borders.names.get(new_cc, "") if cities.borders else "")
                 if new_name:
                     country, cc = new_name, new_cc
+                    moved = no_coords and geo != "sister"
             terr = cities.territory(lat, lon) if geo != "country" else None
+            if geo == "country" and cc == "PS":
+                terr = ("PS", "Occupied West Bank")  # its Country-wide place is there
             if terr and terr[1] != country:
                 cc, country = terr
                 relabelled = True
             else:
-                relabelled = False
+                relabelled = moved
         else:
             relabelled = False
         city, city_from = "", "none"
@@ -1098,6 +1382,8 @@ def convert(stations, args, cities):
             city, city_from = COUNTRY_WIDE, "country"
         elif cities:
             found, _ = cities.nearest(lat, lon, args.city_km, cc)
+            if in_ring(lat, lon, EAST_JERUSALEM):
+                found = EAST_JERUSALEM_NAME
             if found:
                 city, city_from = found, "city"
         if not city and geo != "country":

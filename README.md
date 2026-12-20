@@ -174,9 +174,16 @@ python3 -I tools/test_rb_to_stations.py
   Natural Earth 1:10m and 1:50m vectors, v5.1.2 (public domain). Town
   names on the globe: GeoNames `cities1000` (geonames.org, CC BY 4.0).
   `tools/make_map.py` builds `earth-lines.pack` and `earth-names.txt`
-  from them, following where places actually are: Crimea and the rest of
-  Ukraine's territory as Ukraine, Gaza and the Occupied West Bank named,
-  and the UK's nations and the Crown Dependencies by their own names.
+  from them (Natural Earth 1:10m provinces for Tibet's and East
+  Turkestan's borders), following where places actually are: Crimea and
+  the rest of Ukraine's territory as Ukraine; Gaza, the Occupied West Bank
+  and East Jerusalem named; the Golan Heights as Syria's, Northern Cyprus
+  as Cyprus's, Abkhazia and South Ossetia as Georgia's, Transnistria as
+  Moldova's; Tibet, East Turkestan, West Papua and Western Sahara named;
+  the UK's nations and the Crown Dependencies by their own names. No town
+  in occupied territory goes by its occupier's name (Shigatse, not
+  Xigazê; Ürümchi, not Ürümqi), and Israeli settlements aren't named.
+  Station lists label their stations the same way.
 - Station lists made with `tools/rb_to_stations.py`, and lists the app
   downloads, come from Radio Browser (radio-browser.info), whose API
   documentation says it may be used in free and non-free software and its

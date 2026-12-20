@@ -354,6 +354,119 @@ class WithoutCoords(unittest.TestCase):
         self.assertEqual(skipped, {"no coordinates, and no country to place it in": 1})
 
 
+class Occupied(unittest.TestCase):
+    """Stations without coordinates that Radio Browser lists under Russia but
+    that are in occupied Ukraine (OCCUPIED_FROM)."""
+
+    def setUp(self):
+        rows = [  # name, lat, lon, feature code, country, admin1, population
+            ("Moscow", "55.75222", "37.61556", "PPLC", "RU", "48", "10381222"),
+            ("Donetsk", "48.33707", "39.95229", "PPL", "RU", "61", "47000"),  # Rostov Oblast
+            ("Donetsk", "48.023", "37.80224", "PPLA", "UA", "05", "929063"),
+            ("Simferopol", "44.95719", "34.11079", "PPLA", "UA", "11", "336460"),
+            ("Bereg", "48.20505", "22.64451", "PPL", "UA", "25", "24000"),  # not occupied
+        ]
+        fd, self.path = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            for i, (name, lat, lon, code, cc, a1, pop) in enumerate(rows):
+                f.write("\t".join([str(i), name, name, "", lat, lon, "P", code, cc, "", a1, "",
+                                   "", "", pop, "", "", "", ""]) + "\n")
+        fd, self.admin1 = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("RU.48\tMoscow\tMoscow\t1\nRU.61\tRostov\tRostov\t2\n"
+                    "UA.05\tDonetsk\tDonetsk\t3\nUA.11\tCrimea\tCrimea\t4\n"
+                    "UA.25\tZakarpattia\tZakarpattia\t5\n")
+        self.c = rb.Cities(self.path)
+        self.c.load_admin1(self.admin1)
+
+    def tearDown(self):
+        for p in (self.path, self.admin1):
+            os.unlink(p)
+
+    def test_place(self):
+        place = self.c.place_without_coords
+        # The bigger Donetsk, in Ukraine, not Rostov Oblast's.
+        self.assertEqual(place("RU", "Russia", "Kometa Donetsk 98.6", "", "dnr", set(), {})[:3],
+                         (48.023, 37.80224, "name_town"))
+        self.assertEqual(place("RU", "Russia", "Simferopol FM", "", "", set(), {})[:3],
+                         (44.95719, 34.11079, "name_town"))
+        # A Ukrainian town given as the region.
+        self.assertEqual(place("RU", "Russia", "Radio 50", "Simferopol", "", set(), {})[:3],
+                         (44.95719, 34.11079, "region_town"))
+        # Short words in the name or tags: the region's capital.
+        self.assertEqual(place("RU", "Russia", "Hits", "", "pop, krym", set(), {})[:3],
+                         (44.95719, 34.11079, "name_region"))
+        # Only the occupied regions: a Russian name that matches a town
+        # elsewhere in Ukraine stays in Russia.
+        self.assertIsNone(place("RU", "Russia", "Baltiyskiy Bereg", "", "", set(), {}))
+        # Russian towns stay Russian, and other countries aren't affected.
+        self.assertEqual(place("RU", "Russia", "Moscow FM", "", "", set(), {})[:3],
+                         (55.75222, 37.61556, "name_town"))
+        self.assertIsNone(place("BY", "Belarus", "Donetsk FM", "", "", set(), {}))
+
+
+class Occupied2(unittest.TestCase):
+    """Labels and names in occupied territory (2026-12-20)."""
+
+    def setUp(self):
+        rows = [  # name, lat, lon, feature code, country, admin1, population, other names
+            ("Lhasa", "29.65", "91.1", "PPLA", "CN", "14", "867900", "拉萨,拉萨市"),
+            ("Xigaz\u00ea", "29.25", "88.88333", "PPLA2", "CN", "14", "80000", "日喀则"),
+            ("Harbin", "45.75", "126.65", "PPLA", "CN", "08", "10009854", "哈尔滨"),
+            ("Xiannü", "32.69", "119.43", "PPL", "CN", "04", "83936", "江都市"),
+            ("Bethlehem", "31.70487", "35.20376", "PPLA2", "PS", "WE", "29019", ""),
+            ("Battir", "31.7", "35.11667", "STLMT", "PS", "WE", "56746", ""),
+            ("Ramallah", "31.89964", "35.20422", "PPL", "PS", "WE", "43880", ""),
+            ("Jerusalem", "31.76904", "35.21633", "PPLC", "IL", "06", "971800", ""),
+            ("Moscow", "55.75222", "37.61556", "PPLC", "RU", "48", "10381222", ""),
+            ("Ts\u2019khinvali", "42.22764", "43.96861", "PPL", "GE", "73", "32180", ""),
+            ("Gori", "41.98422", "44.11578", "PPLA", "GE", "73", "48143", ""),
+        ]
+        fd, self.path = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            for i, (name, lat, lon, code, cc, a1, pop, alt) in enumerate(rows):
+                f.write("\t".join([str(i), name, name, alt, lat, lon, "P", code, cc, "", a1, "",
+                                   "", "", pop, "", "", "", ""]) + "\n")
+        fd, self.admin1 = tempfile.mkstemp(suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("CN.14\tTibet\tTibet\t1\nCN.08\tHeilongjiang\tHeilongjiang\t2\n"
+                    "CN.04\tJiangsu\tJiangsu\t3\nPS.WE\tWest Bank\tWest Bank\t4\n"
+                    "RU.48\tMoscow\tMoscow\t5\nGE.73\tShida Kartli\tShida Kartli\t6\n")
+        self.c = rb.Cities(self.path)
+        self.c.load_admin1(self.admin1)
+
+    def tearDown(self):
+        for p in (self.path, self.admin1):
+            os.unlink(p)
+
+    def test_han_names(self):
+        place = self.c.place_without_coords
+        # Two-character names, and a region named in Chinese.
+        self.assertEqual(place("CN", "China", "拉萨综合广播", "", "", set(), {})[:3],
+                         (29.65, 91.1, "name_town"))
+        self.assertEqual(place("CN", "China", "西藏藏语广播", "", "", set(), {})[:3],
+                         (29.65, 91.1, "name_region"))
+        self.assertEqual(place("CN", "China", "Radio", "xizang", "", set(), {})[2], "admin1")
+        # A region's characters aren't read again: Heilongjiang, not 江都市.
+        self.assertEqual(place("CN", "China", "黑龙江都市广播", "", "", set(), {})[:3],
+                         (45.75, 126.65, "name_region"))
+
+    def test_labels_and_names(self):
+        self.assertEqual(self.c.territory(29.65, 91.1), ("CN", "Tibet"))
+        self.assertEqual(self.c.territory(31.7779, 35.2353), ("PS", "Occupied West Bank"))
+        self.assertIsNone(self.c.territory(31.769, 35.2163))  # West Jerusalem
+        self.assertEqual(self.c.territory(33.0, 35.75), ("SY", "Syria"))  # the Golan
+        # Tibetan names for China's; settlements never name a place.
+        self.assertEqual(self.c.nearest(29.25, 88.88333, 30, "CN")[0], "Shigatse")
+        self.assertEqual(self.c.nearest(31.70487, 35.20376, 30, "PS")[0], "Bethlehem")
+        self.assertEqual(self.c.nearest(31.7, 35.11667, 30, "PS")[0], "Bethlehem")
+
+    def test_occupied_words(self):
+        place = self.c.place_without_coords
+        self.assertEqual(place("RU", "Russia", "Radio Sputnik Южная Осетия", "", "", set(), {}),
+                         (42.22764, 43.96861, "name_region", "GE"))
+
+
 class Territory(unittest.TestCase):
     def setUp(self):
         rows = [("Simferopol", "44.95", "34.10", "PPLA", "UA", "336460"),

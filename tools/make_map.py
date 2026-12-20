@@ -19,6 +19,15 @@ labels"), not Natural Earth's defaults:
   - The UK's nations are named, with thin lines between them.
   - Breakaway states the station list doesn't name (Northern Cyprus,
     Somaliland) aren't named, and Somaliland has no line.
+  - Occupied territory (2026-12-20): Northern Cyprus is Cyprus's, with no
+    line across the island. The Golan Heights are Syria's: the 1967 line is
+    a border and the ceasefire line dashed. Western Sahara is named, with a
+    border at 27°40'N and the Moroccan wall dashed. Tibet, East Turkestan,
+    West Papua and East Jerusalem are named, and Tibet and East Turkestan
+    have borders where they meet the rest of China (Natural Earth 1:10m
+    provinces). No town in occupied territory goes by its occupier's name,
+    and Israeli settlements aren't named (TOWN_NAMES and shown_name() in
+    tools/rb_to_stations.py).
   - Other disputed borders and ceasefire lines are dashed.
 
 Output, in --out:
@@ -42,6 +51,9 @@ import sys
 import urllib.request
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rb_to_stations import SKIP_FEATURES, shown_name  # noqa: E402
+
 NE_BASE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
 GEONAMES_URL = "https://download.geonames.org/export/dump/cities1000.zip"
 NE_SHA256 = {
@@ -55,7 +67,16 @@ NE_SHA256 = {
         "74d9c16229c095fde65943a9919e337682f044bcebccb120764f38edf3b70f4a",
     "ne_10m_admin_0_boundary_lines_map_units":
         "9ecd9fa2238fa175b596b40142bf664162ef6be3c757679cd2901ce0ed9944e6",
+    "ne_10m_admin_0_boundary_lines_disputed_areas":
+        "69f19da764e6982b43aebae4b1a356ffe74c33f2a3cdb462637c0ba8e969c30b",
+    "ne_10m_admin_1_states_provinces":
+        "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5",
 }
+# Natural Earth's disputed-area lines drawn as borders: the Golan's 1967 line
+# and Western Sahara's northern border.
+CLAIM_BORDERS = {"Syrian claim", "Western Saharan claim"}
+# Provinces with borders where they meet the rest of their country.
+OWN_BORDERS = {"CN-XZ", "CN-XJ"}  # Tibet, East Turkestan
 
 # Keep in step with linux/maplines.c.
 KINDS = ["coast", "border", "disputed", "nation", "lake", "river"]
@@ -97,6 +118,10 @@ EXTRA_COUNTRIES = [
     ("Northern Ireland", 54.65, -6.75, 5.2, 9.0),
     ("Gaza", 31.40, 34.36, 5.5, 11.0),
     ("Occupied West Bank", 32.00, 35.27, 5.5, 10.0),
+    ("East Jerusalem", 31.785, 35.240, 9.5, 12.5),
+    ("Tibet", 31.60, 88.30, 3.0, 7.5),
+    ("East Turkestan", 41.40, 84.60, 3.0, 7.5),
+    ("West Papua", -3.90, 137.20, 4.0, 8.5),
 ]
 
 
@@ -142,6 +167,8 @@ def border_kind(p):
         return "border"  # the Kerch Strait
     if "Somaliland" in sides and "Somalia" in sides:
         return None
+    if "Northern Cyprus" in sides and "Dhekelia Sovereign Base Area" not in sides:
+        return None  # Cyprus is one country
     if cls in ("Lease limit", "Overlay limit"):
         return None  # military zones, buffer zones, leases
     if cls == "International boundary (verify)" or "Palestine" in sides:
@@ -160,6 +187,12 @@ def collect(cache):
         if kind:
             for line in paths(f["geometry"]):
                 yield kind, 0, line
+    for f in ne_file(cache, "ne_10m_admin_0_boundary_lines_disputed_areas"):
+        if f["properties"]["NAME"] in CLAIM_BORDERS:
+            for line in paths(f["geometry"]):
+                yield "border", 0, line
+    for line in own_borders(cache):
+        yield "border", 0, line
     for f in ne_file(cache, "ne_10m_admin_0_boundary_lines_map_units"):
         if f["properties"]["ADM0_A3"] == "GBR":
             for line in paths(f["geometry"]):
@@ -174,6 +207,53 @@ def collect(cache):
             rank = p["scalerank"]
             for line in paths(f["geometry"]):
                 yield "river", 0 if rank <= 2 else 1 if rank <= 6 else 2, line
+
+
+def own_borders(cache):
+    """The edges of the OWN_BORDERS provinces that they share with another
+    province of the same country (their international borders are drawn
+    already), joined into lines."""
+    def key(p):
+        return (round(p[0], 6), round(p[1], 6))
+    edges = {}  # province -> set of undirected edges
+    country = {}
+    for f in ne_file(cache, "ne_10m_admin_1_states_provinces"):
+        p = f["properties"]
+        es = set()
+        for ring in paths(f["geometry"]):
+            for a, b in zip(ring, ring[1:]):
+                a, b = key(a), key(b)
+                if a != b:
+                    es.add((min(a, b), max(a, b)))
+        edges[p["iso_3166_2"]] = es
+        country[p["iso_3166_2"]] = p["adm0_a3"]
+    inner = set()
+    for code in sorted(OWN_BORDERS):
+        rest = set()
+        for other, es in edges.items():
+            if other != code and country[other] == country[code]:
+                rest |= es
+        inner |= edges[code] & rest
+    nexts = {}
+    for a, b in inner:
+        nexts.setdefault(a, []).append(b)
+        nexts.setdefault(b, []).append(a)
+    seen = set()
+    # Start from line ends (one neighbour), then whatever loops are left.
+    for start in sorted(nexts, key=lambda p: (len(nexts[p]) != 1, p)):
+        for n in sorted(nexts[start]):
+            if (min(start, n), max(start, n)) in seen:
+                continue
+            line, cur, nxt = [start], start, n
+            while True:
+                seen.add((min(cur, nxt), max(cur, nxt)))
+                line.append(nxt)
+                cur = nxt
+                ahead = [q for q in sorted(nexts[cur]) if (min(cur, q), max(cur, q)) not in seen]
+                if len(nexts[cur]) != 2 or not ahead:
+                    break
+                nxt = ahead[0]
+            yield line
 
 
 def simplify(line, tol):
@@ -286,9 +366,12 @@ def write_names(cache, out):
         for line in z.read("cities1000.txt").decode("utf-8").splitlines():
             c = line.split("\t")
             # Not parts of towns, nor abandoned, destroyed or historical ones.
-            if c[7] in ("PPLX", "PPLQ", "PPLW", "PPLH", "PPLCH") or "|" in c[1]:
+            if c[7] in SKIP_FEATURES or "|" in c[1]:
                 continue
-            towns.append((int(c[14] or 0), c[1], float(c[4]), float(c[5]), int(c[7] == "PPLC")))
+            name = shown_name(c[8], c[10], c[1], c[7])
+            if name:
+                towns.append((int(c[14] or 0), name, float(c[4]), float(c[5]),
+                              int(c[7] == "PPLC")))
     towns.sort(key=lambda t: (-t[0], t[1], t[2], t[3]))
     path = os.path.join(out, "earth-names.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
