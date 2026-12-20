@@ -3678,3 +3678,36 @@ of them into a town named in the station's name (Rádio Curitiba, CBN
 Caruaru, Jeay FM Larkana), the rest into Country-wide places or their
 state's capital. No station was added or lost. The C and Python builders
 give the same lists on both snapshots. New tests in both.
+
+## Build 33 (2026-12-20): Edit station, English names
+
+Aisling asked to translate station names and show them beside the
+original, or instead of it.
+
+- **Edit** on the Station page (touch and hold a station): name, English
+  name, genre, website. **Change town** (was Give it a town, for unplaced
+  stations only) now works for any station. **Undo my changes** puts a
+  station back as the list has it.
+- **edits.txt** (`core/edits.c`, unit-tested): one line per station,
+  matched by stream address, `URL | Name | English name | Genre | Website |
+  Town | Country | Latitude | Longitude`; empty fields keep the station's
+  own value. Applied to the loaded stations before the library is built, so
+  everything (lists, search, the player, the notification) shows the
+  result. It's apart from stations.txt so Download station list keeps it.
+  A field the user didn't change isn't saved, so a new list's value shows
+  through.
+- **Give it a town now writes edits.txt**, not a line at the end of
+  stations.txt, so towns also survive a new list. Lines already added to
+  stations.txt by earlier builds keep working.
+- **Settings › Station names you've translated:** Both ("Радио МИР ·
+  Radio World", the default), English only, Original only. In English only
+  the Station page shows the original under the name. Search finds either
+  name in every setting (the sort key carries both).
+- **Checked on the emulator:** a hand-written edits.txt (2 stations
+  changed, in the log); search shows "РадиоКанск · Radio Kansk" moved to
+  Krasnoyarsk; the Edit page saved a genre and left the other fields
+  empty in the file; English only showed "Radio Kansk" with the original
+  beneath; Undo removed the line and put the station back in Kansk. Core
+  tests: 4,912 checks pass.
+- **Not done:** no translation service (none is allowed without asking);
+  build 34's Latin spelling can fill the English name as a start.

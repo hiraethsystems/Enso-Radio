@@ -16,6 +16,7 @@ void fs_set_dir(const char *data)
     snprintf(PATHS.import_dir, sizeof(PATHS.import_dir), "%simport", data);
     snprintf(PATHS.stations, sizeof(PATHS.stations), "%sstations.txt", data);
     snprintf(PATHS.added_m3u, sizeof(PATHS.added_m3u), "%simport/added-by-url.m3u", data);
+    snprintf(PATHS.edits, sizeof(PATHS.edits), "%sedits.txt", data);
 }
 
 void fs_mkdir(const char *path)

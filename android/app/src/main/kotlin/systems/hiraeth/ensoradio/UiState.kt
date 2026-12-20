@@ -92,6 +92,9 @@ object Prefs {
     /** Settings has been opened, so the globe stops pointing to it. */
     var sharperSeen by mutableStateOf(false)
         private set
+    /** How a station with an English name (edits.txt) shows: Native.NAMES_*. */
+    var names by mutableIntStateOf(Native.NAMES_BOTH)
+        private set
     /** The most MB of sharper imagery to keep. */
     var imageryMb by mutableIntStateOf(1024)
         private set
@@ -109,6 +112,13 @@ object Prefs {
         sharper = sp.getBoolean("sharper", false)
         sharperSeen = sp.getBoolean("sharper_seen", false)
         imageryMb = sp.getInt("imagery_mb", 1024)
+        names = sp.getInt("names", Native.NAMES_BOTH)
+    }
+
+    fun changeNames(v: Int) {
+        names = v
+        sp.edit().putInt("names", v).apply()
+        Native.command(Native.CMD_NAMES, v)
     }
 
     fun changeColours(v: String) { colours = v; sp.edit().putString("colours", v).apply() }

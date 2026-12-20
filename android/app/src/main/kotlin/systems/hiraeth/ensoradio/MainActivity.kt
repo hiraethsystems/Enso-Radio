@@ -157,6 +157,7 @@ class MainActivity : SDLActivity(), LifecycleOwner, SavedStateRegistryOwner, Vie
             Native.command(Native.CMD_MAP_NAMES, if (Prefs.mapNames) 1 else 0)
             Native.command(Native.CMD_IMAGERY_MB, Prefs.imageryMb)
             Native.command(Native.CMD_ONLINE_IMAGERY, if (Prefs.sharper) 1 else 0)
+            Native.command(Native.CMD_NAMES, Prefs.names)
         }
         runOnUiThread {
             Lib.clear()

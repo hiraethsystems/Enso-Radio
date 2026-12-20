@@ -101,7 +101,7 @@ object AppInfo {
     var build = 0
 }
 
-enum class Page { None, Search, NowPlaying, Settings, About, Help, Station, PlaceStation, AddStation, Download }
+enum class Page { None, Search, NowPlaying, Settings, About, Help, Station, PlaceStation, EditStation, AddStation, Download }
 enum class Anchor { Full, Half, Peek }
 
 /** Where the interface is: the page over the globe, the sheet's tab, Browse. */
@@ -256,6 +256,7 @@ fun EnsoApp() {
                     Page.Help -> HelpPage()
                     Page.Station -> StationPage()
                     Page.PlaceStation -> PlaceStationPage()
+                    Page.EditStation -> EditStationPage()
                     Page.AddStation -> AddStationPage()
                     Page.Download -> DownloadPage()
                     Page.None -> {}

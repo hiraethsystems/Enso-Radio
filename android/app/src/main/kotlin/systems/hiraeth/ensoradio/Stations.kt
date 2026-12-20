@@ -77,6 +77,8 @@ fun StationPage() {
         val s = remember(si, UiState.libVersion) { Lib.station(si) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(s.name, style = MaterialTheme.typography.headlineMedium)
+            if (s.english.isNotEmpty() && Prefs.names == Native.NAMES_ENGLISH)
+                Text(s.ownName, style = MaterialTheme.typography.titleMedium)
             Text(
                 if (s.place >= 0) Lib.placeLabel(s.place) else "Not on the globe yet",
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -84,7 +86,8 @@ fun StationPage() {
             Spacer(Modifier.height(16.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { playStation(si); Nav.close() }) { Text("Play") }
-                if (s.place < 0) OutlinedButton(onClick = { Nav.push(Page.PlaceStation) }) { Text("Give it a town") }
+                OutlinedButton(onClick = { Nav.push(Page.EditStation) }) { Text("Edit") }
+                OutlinedButton(onClick = { Nav.push(Page.PlaceStation) }) { Text(if (s.place < 0) "Give it a town" else "Change town") }
                 OutlinedButton(onClick = {
                     val cm = context.getSystemService(ClipboardManager::class.java)
                     cm?.setPrimaryClip(ClipData.newPlainText("Stream address", s.url))
@@ -138,7 +141,7 @@ fun PlaceStationPage() {
     val si = detailStation()
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        PageTop("Give it a town")
+        PageTop(if (si >= 0 && Lib.station(si).place >= 0) "Change town" else "Give it a town")
         if (si < 0) {
             Text("This station is no longer in your list.", Modifier.padding(24.dp))
             return
@@ -163,8 +166,8 @@ fun PlaceStationPage() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).imePadding()) {
             Text(s.name, style = MaterialTheme.typography.titleLarge)
             Text(
-                "Its town and position go on a new line at the end of stations.txt, and the station moves " +
-                    "onto the globe. Pick a town already in your list, or type one with its position.",
+                "Its town and position are saved in edits.txt, which a new station list keeps, and the " +
+                    "station moves there. Pick a town already in your list, or type one with its position.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
@@ -220,14 +223,98 @@ fun PlaceStationPage() {
                     town.isBlank() -> toast(context, "Please type a town.")
                     la == null || lo == null ->
                         toast(context, "The latitude must be a number from -90 to 90, and the longitude from -180 to 180.")
-                    Native.placeStation(si, town.trim(), country.trim(), la, lo) -> {
+                    StationEdit.of(s.url).copy(town = town.trim(), country = country.trim(), lat = la, lon = lo).save(s.url) -> {
                         toast(context, "Saved ${s.name} in ${town.trim()}")
                         Nav.close()
                         Nav.tab = Nav.TAB_HERE
                     }
-                    else -> toast(context, "Couldn't add the station to stations.txt.")
+                    else -> toast(context, "Couldn't write edits.txt.")
                 }
             }) { Text("Save") }
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+// ---- Edit a station (edits.txt) ----
+
+@Composable
+fun EditStationPage() {
+    val si = detailStation()
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        PageTop("Edit station")
+        if (si < 0) {
+            Text("This station is no longer in your list.", Modifier.padding(24.dp))
+            return
+        }
+        val s = remember(si) { Lib.station(si) }
+        val saved = remember(si) { StationEdit.of(s.url) }
+        var name by remember(si) { mutableStateOf(s.ownName) }
+        var english by remember(si) { mutableStateOf(saved.english) }
+        var genre by remember(si) { mutableStateOf(s.genre) }
+        var site by remember(si) { mutableStateOf(s.website) }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).imePadding()) {
+            Text(
+                "Your changes are saved in edits.txt, matched by the stream's address, so a new station list " +
+                    "keeps them. Settings chooses whether translated names show as \"Original · English\", " +
+                    "English only, or as they were.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            OutlinedTextField(
+                value = name, onValueChange = { name = it }, singleLine = true,
+                label = { Text("Name") }, modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = english, onValueChange = { english = it }, singleLine = true,
+                label = { Text("English name") }, supportingText = { Text("A translation, shown with the name or instead of it") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = genre, onValueChange = { genre = it }, singleLine = true,
+                label = { Text("Genre") }, supportingText = { Text("Several with commas: jazz, soul") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = site, onValueChange = { site = it }, singleLine = true,
+                label = { Text("Website") }, placeholder = { Text("https://…") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val w = site.trim()
+                    // A field left as the station had it isn't saved, so a new list's value shows through.
+                    fun changed(v: String, own: String, was: String) = if (v.trim() == own && was.isEmpty()) "" else v.trim()
+                    when {
+                        name.isBlank() -> toast(context, "Please give the station a name.")
+                        w.isNotEmpty() && !w.startsWith("http://") && !w.startsWith("https://") ->
+                            toast(context, "The website must start with http:// or https://.")
+                        saved.copy(
+                            name = changed(name, s.ownName, saved.name),
+                            english = english.trim(),
+                            genre = changed(genre, s.genre, saved.genre),
+                            website = changed(w, s.website, saved.website),
+                        ).save(s.url) -> {
+                            toast(context, "Saved")
+                            Nav.back()
+                        }
+                        else -> toast(context, "Couldn't write edits.txt.")
+                    }
+                }) { Text("Save") }
+                if (saved.name.isNotEmpty() || saved.english.isNotEmpty() || saved.genre.isNotEmpty() ||
+                    saved.website.isNotEmpty() || saved.hasPos
+                ) {
+                    OutlinedButton(onClick = {
+                        if (StationEdit("", "", "", "", "", "", null, null).save(s.url)) {
+                            toast(context, "Back as the station list has it")
+                            Nav.back()
+                        }
+                    }) { Text("Undo my changes") }
+                }
+            }
             Spacer(Modifier.height(32.dp))
         }
     }

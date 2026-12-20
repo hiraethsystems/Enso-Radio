@@ -10,6 +10,7 @@ typedef struct {
     char import_dir[1024];
     char stations[1024];
     char added_m3u[1024];
+    char edits[1024]; /* edits.txt: the user's changes to stations */
 } fs_paths;
 
 extern fs_paths PATHS;

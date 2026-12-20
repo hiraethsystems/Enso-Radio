@@ -69,7 +69,12 @@ fun HelpPage() {
                 "Open an M3U or PLS playlist from a file or a link and choose Ensō Radio. Its stations are " +
                     "kept, under Unplaced if they have no town.",
                 "To put an unplaced station on the globe, touch and hold it, choose Give it a town, and find " +
-                    "the town.",
+                    "the town. Change town moves a station that's in the wrong place.",
+                "Touch and hold a station and choose Edit to change its name, genre or website, or to give it " +
+                    "an English name. Settings chooses whether translated names show as \"Original · English\", " +
+                    "English only, or as they were.",
+                "Your edits and towns are kept in edits.txt, so a new station list doesn't lose them. Undo my " +
+                    "changes puts a station back as the list has it.",
                 "⋮ › Download station list builds a fresh list from the Radio Browser directory. It only " +
                     "happens when you ask, and your old list is kept as a backup.",
                 "Your station list, favourites and playlists are in Android/data/systems.hiraeth.ensoradio/files " +

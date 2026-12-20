@@ -2,6 +2,7 @@
 #include "userfiles.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <SDL3/SDL.h>
@@ -152,4 +153,85 @@ int userfiles_import(const char *file_name, const char *text, size_t len, char *
     LOG("open: saved %s with %d station%s as %s", file_name, n, n == 1 ? "" : "s", path);
     app_request_reload(first, AFTER_RELOAD_PLAY);
     return n;
+}
+
+/* ---- edits.txt ---- */
+
+static void copy_str(char **dst, const char *src)
+{
+    *dst = SDL_strdup(src ? src : "");
+}
+
+/* Reads edits.txt into e. Call with the files lock held. */
+static void read_edits(edit_list *e)
+{
+    size_t len = 0;
+    char *text = SDL_LoadFile(PATHS.edits, &len);
+    edits_init(e);
+    if (text) {
+        edits_parse(e, text, len, NULL);
+        SDL_free(text);
+    }
+}
+
+int userfiles_get_edit(const char *url, station_edit *ed)
+{
+    edit_list e;
+    const station_edit *f;
+    int have = 0;
+    memset(ed, 0, sizeof(*ed));
+    app_files_lock();
+    read_edits(&e);
+    f = edits_find(&e, url);
+    if (f) {
+        copy_str(&ed->url, f->url);
+        copy_str(&ed->name, f->name);
+        copy_str(&ed->english, f->english);
+        copy_str(&ed->genre, f->genre);
+        copy_str(&ed->website, f->website);
+        copy_str(&ed->city, f->city);
+        copy_str(&ed->country, f->country);
+        ed->lat = f->lat;
+        ed->lon = f->lon;
+        ed->has_pos = f->has_pos;
+        have = 1;
+    }
+    edits_free(&e);
+    app_files_unlock();
+    return have;
+}
+
+void userfiles_free_edit(station_edit *ed)
+{
+    SDL_free(ed->url);
+    SDL_free(ed->name);
+    SDL_free(ed->english);
+    SDL_free(ed->genre);
+    SDL_free(ed->website);
+    SDL_free(ed->city);
+    SDL_free(ed->country);
+    memset(ed, 0, sizeof(*ed));
+}
+
+int userfiles_edit(const station_edit *ed)
+{
+    edit_list e;
+    char *text;
+    size_t len = 0;
+    int rc = -1;
+    app_files_lock();
+    read_edits(&e);
+    if (edits_set(&e, ed) == 0 && (text = edits_format(&e, &len)) != NULL) {
+        rc = fs_write_file(PATHS.edits, text, len);
+        free(text);
+    }
+    edits_free(&e);
+    app_files_unlock();
+    if (rc != 0) {
+        LOG("edits.txt: could not write %s", PATHS.edits);
+        return -1;
+    }
+    LOG("edits.txt: saved the edit for %s", ed->url);
+    app_request_reload(ed->url, AFTER_RELOAD_NOTHING);
+    return 0;
 }

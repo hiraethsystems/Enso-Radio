@@ -187,6 +187,7 @@ int main(int argc, char **argv)
     run_globe_tests();
     run_controls_tests();
     run_stationfile_tests();
+    run_edits_tests();
     run_bidi_tests();
     run_stream_tests();
     run_hls_tests();

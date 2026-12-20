@@ -52,6 +52,7 @@ add_executable(ensoradio_test
     tests/test_sun.c
     tests/test_placenames.c
     tests/test_webtile.c
+    tests/test_edits.c
 )
 target_include_directories(ensoradio_test PRIVATE core)
 # Where the tests read testdata/ from. tools/android_test.sh builds with

@@ -87,6 +87,10 @@ Also there:
 - `import/`: M3U, M3U8 and PLS playlists. Stations added by address go in
   `import/added-by-url.m3u`, and playlists opened with Ensō Radio are copied
   here.
+- `edits.txt`: your changes to stations (names, English names, genres,
+  websites, towns), matched by stream address. Touch and hold a station and
+  choose Edit or Change town; or edit the file itself, which explains its
+  fields at the top. A new station list keeps these.
 - `cache/`: GeoNames' town list and Natural Earth's borders, downloaded the
   first time you use Download station list (about 14 MB) and kept for next
   time.
@@ -109,8 +113,9 @@ and places the stations Radio Browser has no position for by their region
 or name, or in their country's Country-wide place (a light blue dot). The
 whole directory takes about five minutes: Radio Browser is asked for one
 page of 500 stations a second, to go easy on its volunteer-run servers.
-Stations you added or placed in `stations.txt` are only in the backup after
-replacing it; those in `import/` stay. Favourites and recent stations stay
+Stations you added to `stations.txt` by hand are only in the backup after
+replacing it; those in `import/` stay, and so do your edits and towns in
+`edits.txt`. Favourites and recent stations stay
 too, as they go by stream address.
 
 ## Not yet

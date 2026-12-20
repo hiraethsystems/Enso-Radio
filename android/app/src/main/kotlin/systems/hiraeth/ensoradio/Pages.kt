@@ -328,6 +328,12 @@ fun SettingsPage() {
                 Choice("Light", null, Prefs.theme == Prefs.THEME_LIGHT) { Prefs.changeTheme(Prefs.THEME_LIGHT) }
                 Choice("Dark", null, Prefs.theme == Prefs.THEME_DARK) { Prefs.changeTheme(Prefs.THEME_DARK) }
             }
+            SectionTitle("Station names you've translated")
+            Column(Modifier.selectableGroup()) {
+                Choice("Both", "Original · English", Prefs.names == Native.NAMES_BOTH) { Prefs.changeNames(Native.NAMES_BOTH) }
+                Choice("English only", null, Prefs.names == Native.NAMES_ENGLISH) { Prefs.changeNames(Native.NAMES_ENGLISH) }
+                Choice("Original only", null, Prefs.names == Native.NAMES_ORIGINAL) { Prefs.changeNames(Native.NAMES_ORIGINAL) }
+            }
             SectionTitle("Buffer before playing")
             Column(Modifier.selectableGroup()) {
                 Choice("Short", "Starts quickest; more likely to break up on a weak signal", Prefs.bufferKb == 32) { Prefs.changeBufferKb(32) }
@@ -539,6 +545,7 @@ fun AboutPage() {
                     "screen and Bluetooth controls",
                 "Your own stations: add one by address, open M3U and PLS playlists, give stations a town, " +
                     "and download a fresh list from Radio Browser when you choose",
+                "Edit any station: its name, an English translation, its genre, website and town",
             ).forEach {
                 Text("• $it", Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
             }

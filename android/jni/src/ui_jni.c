@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "edits.h"
 #include "tilenet.h"
 #include "bridge.h"
 #include "list_download.h"
@@ -133,7 +134,7 @@ JNIEXPORT jintArray JNICALL JNI_FN(unplaced)(JNIEnv *env, jclass cls)
 JNIEXPORT jobjectArray JNICALL JNI_FN(station)(JNIEnv *env, jclass cls, jint si)
 {
     const library *lib = app_lib_read();
-    const char *v[9] = { "", "", "", "", "", "-1", "", "", "0" };
+    const char *v[11] = { "", "", "", "", "", "-1", "", "", "0", "", "" };
     char pl[16], line[16];
     jobjectArray a;
     (void)cls;
@@ -150,8 +151,10 @@ JNIEXPORT jobjectArray JNICALL JNI_FN(station)(JNIEnv *env, jclass cls, jint si)
         v[6] = s->notes;
         v[7] = s->source_file ? s->source_file : "";
         v[8] = line;
+        v[9] = s->own_name && *s->own_name ? s->own_name : s->name;
+        v[10] = s->english ? s->english : "";
     }
-    a = strings(env, v, 9);
+    a = strings(env, v, 11);
     app_lib_done(lib);
     return a;
 }
@@ -327,6 +330,69 @@ JNIEXPORT jboolean JNICALL JNI_FN(placeStation)(JNIEnv *env, jclass cls, jint si
         rc = userfiles_place(name, url, genre, from, town, country, lat, lon);
     free(town);
     free(country);
+    return rc == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+/* The edit saved for a station, by URL: name, English name, genre, website,
+ * town, country, latitude, longitude ("" for each not set). */
+JNIEXPORT jobjectArray JNICALL JNI_FN(stationEdit)(JNIEnv *env, jclass cls, jstring jurl)
+{
+    char *url = utf(env, jurl);
+    station_edit ed;
+    char la[32] = "", lo[32] = "";
+    const char *v[8];
+    jobjectArray a;
+    int have;
+    (void)cls;
+    memset(&ed, 0, sizeof(ed));
+    have = url && userfiles_get_edit(url, &ed) == 1;
+    if (have && ed.has_pos) {
+        snprintf(la, sizeof(la), "%.4f", ed.lat);
+        snprintf(lo, sizeof(lo), "%.4f", ed.lon);
+    }
+    v[0] = have && ed.name ? ed.name : "";
+    v[1] = have && ed.english ? ed.english : "";
+    v[2] = have && ed.genre ? ed.genre : "";
+    v[3] = have && ed.website ? ed.website : "";
+    v[4] = have && ed.has_pos && ed.city ? ed.city : "";
+    v[5] = have && ed.has_pos && ed.country ? ed.country : "";
+    v[6] = la;
+    v[7] = lo;
+    a = strings(env, v, 8);
+    userfiles_free_edit(&ed);
+    free(url);
+    return a;
+}
+
+/* Saves a station's edit in edits.txt (empty strings: the station's own
+ * value; hasPos false: no town of its own) and rebuilds the list. */
+JNIEXPORT jboolean JNICALL JNI_FN(editStation)(JNIEnv *env, jclass cls, jstring jurl,
+                                               jstring jname, jstring jenglish, jstring jgenre,
+                                               jstring jsite, jstring jtown, jstring jcountry,
+                                               jdouble lat, jdouble lon, jboolean has_pos)
+{
+    station_edit ed;
+    int rc;
+    (void)cls;
+    memset(&ed, 0, sizeof(ed));
+    ed.url = utf(env, jurl);
+    ed.name = utf(env, jname);
+    ed.english = utf(env, jenglish);
+    ed.genre = utf(env, jgenre);
+    ed.website = utf(env, jsite);
+    ed.city = utf(env, jtown);
+    ed.country = utf(env, jcountry);
+    ed.lat = lat;
+    ed.lon = lon;
+    ed.has_pos = has_pos == JNI_TRUE;
+    rc = ed.url && *ed.url ? userfiles_edit(&ed) : -1;
+    free(ed.url); /* from utf(): malloc */
+    free(ed.name);
+    free(ed.english);
+    free(ed.genre);
+    free(ed.website);
+    free(ed.city);
+    free(ed.country);
     return rc == 0 ? JNI_TRUE : JNI_FALSE;
 }
 

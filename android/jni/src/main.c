@@ -51,6 +51,7 @@
 #include "player.h"
 #include "playlist.h"
 #include "station_source.h"
+#include "edits.h"
 #include "stations_file.h"
 #include "userlist.h"
 
@@ -60,6 +61,8 @@
 static char *dir;           /* the data folder, ending in '/' */
 static library lib;
 static config cfg;
+/* How English names from edits.txt show (NAMES_*). */
+static int name_mode = NAMES_BOTH;
 static int cur_station = -1;
 /* Hold: the globe doesn't change the station while browsing; picking one
  * from a list still does (and keeps holding). Stop lets go. */
@@ -204,6 +207,22 @@ static void build_library(library *out)
             int n = sources[i]->load(sources[i], &all, &rep);
             LOG("library: %d stations from %s", n, sources[i]->name);
             station_source_destroy(sources[i]);
+        }
+    }
+    {
+        /* edits.txt: the user's own names, English names, towns... */
+        size_t elen = 0;
+        char *etext = SDL_LoadFile(PATHS.edits, &elen);
+        if (etext) {
+            edit_list ed;
+            int n;
+            edits_init(&ed);
+            if (edits_parse(&ed, etext, elen, &rep) >= 0) {
+                n = edits_apply(&ed, &all, name_mode);
+                LOG("library: %d stations changed by edits.txt", n);
+            }
+            edits_free(&ed);
+            SDL_free(etext);
         }
     }
     SDL_UnlockMutex(files_lock);
@@ -647,6 +666,14 @@ static void command(int cmd, int arg)
         LOG("command: globe detail");
         load_globe_detail();
         break;
+    case CMD_NAMES:
+        if (arg < NAMES_ORIGINAL || arg > NAMES_ENGLISH || arg == name_mode)
+            break;
+        name_mode = arg;
+        config_set_int(&cfg, "stations", "names", arg);
+        LOG("command: names %d", arg);
+        reload_library();
+        break;
     case CMD_RELOAD:
         LOG("command: reload the station list");
         reload_library();
@@ -943,6 +970,7 @@ int main(int argc, char *argv[])
     SDL_GL_SetSwapInterval(1);
 
     load_config();
+    name_mode = config_get_int(&cfg, "stations", "names", NAMES_BOTH, NAMES_ORIGINAL, NAMES_ENGLISH);
     prebuffer_bytes = (size_t)config_get_int(&cfg, "player", "prebuffer_kb",
                                              CONFIG_PREBUFFER_KB_DEFAULT, CONFIG_PREBUFFER_KB_MIN,
                                              CONFIG_PREBUFFER_KB_MAX) * 1024;
